@@ -388,7 +388,11 @@ export function prompt(c: Followup | Dispatch): string {
         ? [
             `This is a major bump, so green CI is not enough: read the changelog's breaking changes between the two versions, check each against how the repo uses the package (grep its imports), run the repo's acceptance check (the built app on its example data) on base and head, and post what you checked as a PR comment, since the description stays Dependabot's.`,
           ]
-        : []),
+        : b.bot
+          ? [
+              `Your push makes the repo's Dependabot workflow remove \`automerge\` (the \`hold-for-review\` job). Once that run has finished (\`gh run list --workflow dependabot-automerge.yml --branch ${c.branch}\`), put the label back with \`gh pr edit ${c.pr} --repo ${repo} --add-label automerge\`, so the dispatcher merges the PR when it is green. Leave it off if you changed anything beyond what the failing check or conflict needed, and say so in a PR comment.`,
+            ]
+          : []),
       `Do not subscribe to PR activity: the dispatcher checks this PR again on its next run.`,
       end,
     ].join("\n");
