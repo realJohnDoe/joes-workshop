@@ -314,8 +314,13 @@ describe("prVerdict", () => {
         prVerdict(pr({ runs: [{ name: "b", status: "in_progress", conclusion: null }] })).kind,
         "wait",
       ));
-    test("no checks at all: wait", () =>
-      assert.equal(prVerdict(pr({ runs: [] })).kind, "wait"));
+    test("no checks yet, within the grace period: wait", () =>
+      assert.equal(prVerdict(pr({ runs: [], today: new Date(+new Date(HEAD) + 30 * 6e4) })).kind, "wait"));
+    test("no checks an hour after the head commit: follow up to start CI", () => {
+      const v = prVerdict(pr({ runs: [], labels: ["automerge"], today: new Date(+new Date(HEAD) + 2 * 36e5) }));
+      assert.equal(v.kind, "followup");
+      assert.equal(v.noCi, true);
+    });
     test("conflict without CI: follow up without waiting", () => {
       const v = prVerdict(pr({ runs: [], mergeable: false }));
       assert.equal(v.kind, "followup");

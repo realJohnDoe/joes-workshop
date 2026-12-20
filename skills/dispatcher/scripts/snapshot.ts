@@ -114,10 +114,11 @@ export function fetchRepo(r: Repo): RepoSnapshot {
       sleep(3000);
       mergeable = readMergeable();
     }
-    const decided = !ciRunning(runs, mergeable);
+    const headDate = head.commit.committer.date;
+    const decided = !ciRunning(runs, mergeable, headDate, new Date());
     return {
       pr,
-      headDate: head.commit.committer.date,
+      headDate,
       runs,
       mergeable,
       comments: decided ? all<GhComment>(`repos/${repo}/issues/${pr.number}/comments?per_page=100`) : [],
