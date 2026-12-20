@@ -150,7 +150,7 @@ type Verdict =
  * - `merge`: green, quiet and labelled `automerge`; `refused` is GitHub's reason when
  *   a merge of this head commit was refused (the merge-refused marker): still merged
  *   again, but Stuck on the board
- * - `unstick`: at its follow-up cap, or a follow-up went stale; `why` says which
+ * - `unstick`: at its follow-up cap (a follow-up that pushed nothing within `staleHours` counts as an attempt); `why` says which
  * - `followup`: conflict, red CI or human feedback newer than the head commit
  */
 export type PrVerdict = Facts & Verdict;
@@ -183,7 +183,8 @@ export type PrFacts = {
   reviews: GhReview[];
   today: Date;
   maxFollowups: number;
-  staleDays: number;
+  /** A follow-up marker with no push after this many hours counts as a dead attempt. */
+  staleHours: number;
   /** The branch a conflict is with (default `main`). */
   base?: string;
 };
@@ -234,15 +235,14 @@ export const prVerdict = (pr: PrFacts): PrVerdict => {
   const marks = pr.comments.filter((c) => marked(c, FOLLOWUP));
   const last = marks.at(-1);
   const pending = last && new Date(last.created_at) > new Date(pr.headDate);
-  if (
-    marks.length >= pr.maxFollowups ||
-    (last && pending && days(pr.today, last.created_at) > pr.staleDays)
-  )
+  if (marks.length >= pr.maxFollowups)
     return out({
       kind: "unstick",
       why: `${conflict ? `conflicts with ${pr.base ?? "main"}` : failing.length ? "CI red" : noCiRan ? "no CI ran" : "unanswered review"} after ${marks.length} follow-up(s)`,
     });
-  if (pending) return out({ kind: "wait", why: "follow-up pending" });
+  // A pending marker older than staleHours was a dead attempt (no push): follow up again.
+  if (pending && days(pr.today, last.created_at) * 24 <= pr.staleHours)
+    return out({ kind: "wait", why: "follow-up pending" });
   return out({ kind: "followup" });
 };
 
