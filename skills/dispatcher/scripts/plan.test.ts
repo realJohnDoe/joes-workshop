@@ -13,7 +13,7 @@ const M = "realJohnDoe/meridian";
 const T = "realJohnDoe/tracemap";
 const TODAY = new Date("2026-11-13"); // a Friday
 const NOW = TODAY.toISOString();
-const OPTS: PlanOptions = { today: TODAY, followupsOnly: false, maxFollowups: 2, staleDays: 2 };
+const OPTS: PlanOptions = { today: TODAY, followupsOnly: false, maxFollowups: 2, staleHours: 6 };
 
 const issue = (n: number, title: string, labels: string[], extra: Any = {}) => ({
   number: n,

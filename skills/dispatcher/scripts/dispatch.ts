@@ -76,7 +76,7 @@ main(() => {
   // The board writes nothing, and runs on a token that can push to no other repo.
   const unpushableRepos = board ? [] : unpushable(repos);
   const noPush = new Set(unpushableRepos.map((u) => u.repo));
-  const opts = { today: TODAY, followupsOnly: flag("--followups-only"), maxFollowups: Number(arg("--max-followups", 2)), staleDays: 2 };
+  const opts = { today: TODAY, followupsOnly: flag("--followups-only"), maxFollowups: Number(arg("--max-followups", 2)), staleHours: 6 };
   const read = (r: Repo): RepoPlan => {
     const p = planRepo(fetchRepo(r), opts);
     return noPush.has(r.repo) ? { ...p, automerge: [], followups: [], dispatches: [], missingLabels: [] } : p;

@@ -234,7 +234,7 @@ describe("prVerdict", () => {
     reviews: [],
     today: TODAY,
     maxFollowups: 2,
-    staleDays: 2,
+    staleHours: 6,
     ...over,
   });
 
@@ -393,13 +393,25 @@ describe("prVerdict", () => {
   describe("follow-up bookkeeping", () => {
     test("a follow-up newer than the head commit is still on it: wait", () =>
       assert.equal(
-        prVerdict(pr({ runs: red, comments: [mark("2026-11-12T00:00:00Z")] })).kind,
+        prVerdict(pr({ runs: red, today: new Date("2026-11-12T01:00:00Z"), comments: [mark("2026-11-12T00:00:00Z")] })).kind,
         "wait",
       ));
-    test("a pending follow-up older than staleDays: unstick", () => {
-      const v = prVerdict(pr({ runs: red, comments: [mark("2026-11-10T13:00:00Z")] }));
+    test("a pending follow-up 1h old: wait", () =>
+      assert.equal(
+        prVerdict(pr({ runs: red, today: new Date("2026-11-13T01:00:00Z"), comments: [mark("2026-11-13T00:00:00Z")] })).kind,
+        "wait",
+      ));
+    test("a pending follow-up 7h old pushed nothing: follow up again", () =>
+      assert.equal(
+        prVerdict(pr({ runs: red, today: new Date("2026-11-13T07:00:00Z"), comments: [mark("2026-11-13T00:00:00Z")] })).kind,
+        "followup",
+      ));
+    test("a second dead follow-up: unstick", () => {
+      const v = prVerdict(
+        pr({ runs: red, today: new Date("2026-11-13T07:00:00Z"), comments: [mark("2026-11-12T00:00:00Z"), mark("2026-11-13T00:00:00Z")] }),
+      );
       assert.equal(v.kind, "unstick");
-      assert.equal(whyOf(v), "CI red after 1 follow-up(s)");
+      assert.equal(whyOf(v), "CI red after 2 follow-up(s)");
     });
     test("a follow-up older than the head commit was answered: follow up again", () => {
       const v = prVerdict(
@@ -465,7 +477,7 @@ describe("the waiting-for-human label changes no decision", () => {
   const green = [{ name: "build", status: "completed", conclusion: "success", html_url: "u/b" }];
   const base = {
     dependabot: false, autoMerge: false, runs: green, mergeable: true, headDate: "2026-11-10T12:00:00Z",
-    comments: [], reviewComments: [], reviews: [], today: new Date("2026-11-13"), maxFollowups: 2, staleDays: 2,
+    comments: [], reviewComments: [], reviews: [], today: new Date("2026-11-13"), maxFollowups: 2, staleHours: 6,
   };
   for (const labels of [[], ["automerge"]])
     test(`prVerdict with labels [${labels.join(", ")}]`, () =>

@@ -28,7 +28,7 @@ export type PlanOptions = {
   today: Date;
   followupsOnly: boolean; // drain: merge and follow up, plan no new dispatch
   maxFollowups: number; // per PR
-  staleDays: number; // a claim or follow-up with nothing to show after this is stuck
+  staleHours: number; // a follow-up that pushed nothing after this is a dead attempt
 };
 
 type Candidate = {
@@ -174,7 +174,7 @@ export function planRepo(s: RepoSnapshot, opts: PlanOptions): RepoPlan {
       base,
       today: opts.today,
       maxFollowups: opts.maxFollowups,
-      staleDays: opts.staleDays,
+      staleHours: opts.staleHours,
     });
     switch (v.kind) {
       case "wait":
@@ -386,7 +386,7 @@ export function prompt(c: Followup | Dispatch): string {
         : []),
       ...b.failing.map((r) => `- CI failing: ${r}`),
       ...b.feedback.map((u) => `- Unanswered review feedback: ${u}`),
-      `Fix only that. For CI, reproduce the failure first and show the same check passing. Before pushing, run the checks ${repo}'s CLAUDE.md asks for. Reply to each review comment you address.`,
+      `Fix only that. If you cannot get CI green and push, comment on the PR with what you found and what is left, ending with the footer the repo's rules ask for; the comment does not clear the hold, so the dispatcher retries. For CI, reproduce the failure first and show the same check passing. Before pushing, run the checks ${repo}'s CLAUDE.md asks for. Reply to each review comment you address.`,
       b.bot
         ? `This is a Dependabot bump: adapt the code or config to the new versions rather than reverting a bump, and leave the PR description as Dependabot wrote it. If a bump can't be adopted narrowly, say why in a PR comment instead of pushing.`
         : `If the repo has a PR template, the PR description must still meet it.`,
