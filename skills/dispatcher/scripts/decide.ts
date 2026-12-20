@@ -131,7 +131,7 @@ export const blockedText = (blockers: ResolvedBlocker[]) =>
 
 export type Feedback = GhComment | GhReview;
 
-type Facts = { conflict: boolean; failing: GhCheckRun[]; feedback: Feedback[] };
+type Facts = { conflict: boolean; failing: GhCheckRun[]; feedback: Feedback[]; noCi: boolean };
 type Verdict =
   | { kind: "wait"; why: string }
   | { kind: "review"; why?: string }
@@ -155,9 +155,18 @@ type Verdict =
  */
 export type PrVerdict = Facts & Verdict;
 
+/** Hours a head commit may go without any check run before the PR counts as having no CI. */
+export const NO_CI_GRACE_HOURS = 1;
+
+/** No check run at all, an hour after the head commit: no workflow ran on it (it predates the repo's CI, or none triggers on PRs). */
+export const noCi = (runs: GhCheckRun[], headDate: string, today: Date) =>
+  runs.length === 0 && days(today, headDate) * 24 > NO_CI_GRACE_HOURS;
+
 /** CI still running on a PR that doesn't conflict: nothing to decide yet, so its feedback isn't read. */
-export const ciRunning = (runs: GhCheckRun[], mergeable: boolean | null) =>
-  mergeable !== false && !(runs.length > 0 && runs.every((r) => r.status === "completed"));
+export const ciRunning = (runs: GhCheckRun[], mergeable: boolean | null, headDate: string, today: Date) =>
+  mergeable !== false &&
+  !(runs.length > 0 && runs.every((r) => r.status === "completed")) &&
+  !noCi(runs, headDate, today);
 
 export type PrFacts = {
   dependabot: boolean;
@@ -188,9 +197,10 @@ export const prVerdict = (pr: PrFacts): PrVerdict => {
   const failing = finished
     ? pr.runs.filter((r) => FAILED.includes(r.conclusion ?? ""))
     : [];
+  const noCiRan = noCi(pr.runs, pr.headDate, pr.today);
   let feedback: Feedback[] = [];
-  const out = (v: Verdict): PrVerdict => ({ ...v, conflict, failing, feedback });
-  if (!finished && !conflict) return out({ kind: "wait", why: "CI running" });
+  const out = (v: Verdict): PrVerdict => ({ ...v, conflict, failing, feedback, noCi: noCiRan });
+  if (!finished && !conflict && !noCiRan) return out({ kind: "wait", why: "CI running" });
   feedback = [
     ...pr.comments,
     ...pr.reviewComments,
@@ -201,7 +211,7 @@ export const prVerdict = (pr: PrFacts): PrVerdict => {
       c.user.type !== "Bot" &&
       !AGENT.test(c.body ?? ""),
   );
-  if (failing.length === 0 && feedback.length === 0 && !conflict) {
+  if (failing.length === 0 && feedback.length === 0 && !conflict && !noCiRan) {
     // Each repo's Dependabot workflow labels all but majors `automerge`, and
     // drops the label when anyone else pushes; those wait for a human. The
     // script merges rather than GitHub's auto-merge because a merge with the
@@ -230,7 +240,7 @@ export const prVerdict = (pr: PrFacts): PrVerdict => {
   )
     return out({
       kind: "unstick",
-      why: `${conflict ? `conflicts with ${pr.base ?? "main"}` : failing.length ? "CI red" : "unanswered review"} after ${marks.length} follow-up(s)`,
+      why: `${conflict ? `conflicts with ${pr.base ?? "main"}` : failing.length ? "CI red" : noCiRan ? "no CI ran" : "unanswered review"} after ${marks.length} follow-up(s)`,
     });
   if (pending) return out({ kind: "wait", why: "follow-up pending" });
   return out({ kind: "followup" });
