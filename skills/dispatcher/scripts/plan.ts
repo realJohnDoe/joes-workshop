@@ -46,7 +46,7 @@ export type Followup = Candidate & {
   pr: number;
   issue: number | undefined;
   branch: string;
-  brief: { url: string; base: string; conflict: boolean; noCi: boolean; failing: string[]; feedback: string[]; bot: boolean; major: boolean };
+  brief: { url: string; base: string; conflict: boolean; noCi: boolean; failing: string[]; feedback: string[]; bot: boolean; major: boolean; mergeAfter: boolean };
 };
 export type Dispatch = Candidate & { kind: "dispatch"; issue: number; brief: { url: string; base: string; refs: boolean } };
 export type Session = (Followup | Dispatch) & { prompt: string };
@@ -216,6 +216,8 @@ export function planRepo(s: RepoSnapshot, opts: PlanOptions): RepoPlan {
             feedback: v.feedback.map((c) => c.html_url),
             bot,
             major: bot && isMajorBump(pr.title),
+            // A conflict alone holds an `automerge` PR: the session merges it once its resolving push is green.
+            mergeAfter: names(pr).includes(AUTOMERGE) && v.conflict && !v.noCi && v.failing.length === 0 && v.feedback.length === 0,
           },
         });
         break;
@@ -399,6 +401,11 @@ export function prompt(c: Followup | Dispatch): string {
               `Your push makes the repo's Dependabot workflow remove \`automerge\` (the \`hold-for-review\` job). Once that run has finished (\`gh run list --workflow dependabot-automerge.yml --branch ${c.branch}\`), put the label back with \`gh pr edit ${c.pr} --repo ${repo} --add-label automerge\`, so the dispatcher merges the PR when it is green. Leave it off if you changed anything beyond what the failing check or conflict needed, and say so in a PR comment.`,
             ]
           : []),
+      ...(b.mergeAfter
+        ? [
+            `This PR is labelled \`${AUTOMERGE}\` and only the conflict held it, so merge it yourself once your resolving push is green, rather than leaving it for the next run. Only if you resolved the conflict without changing anything else, and the PR still has the \`${AUTOMERGE}\` label (put it back first, as above, if the push removed it). Wait for CI on your pushed commit (\`gh pr checks ${c.pr} --repo ${repo} --watch\`; every check must pass, and if none appears, don't merge), then check the PR is still not conflicting and has no unanswered review feedback, that its description has no line starting \`Not run:\` (Dependabot's excepted), and that on a \`claude/issue-N\` branch it says \`Fixes #N\` or \`Refs #N\`. Then merge pinned to the head you checked: \`gh api -X PUT repos/${repo}/pulls/${c.pr}/merge -f sha=<head sha> -f merge_method=merge\`. If any check fails or GitHub refuses, don't merge and don't retry in a loop: comment on the PR with what you saw, and the dispatcher takes it from there on its next run.`,
+          ]
+        : []),
       `Do not subscribe to PR activity: the dispatcher checks this PR again on its next run.`,
       end,
     ].join("\n");
