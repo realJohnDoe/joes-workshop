@@ -4,7 +4,14 @@
 
 import type { Blocker } from "./bodyBlockers.ts";
 import type { GhCheckRun, GhComment, GhReview } from "../../_shared/github.ts";
-import { isWorkshopIssue, marked, notRunSentence, sectionParagraph } from "../../_shared/markers.ts";
+import {
+  isWorkshopIssue,
+  linkedIssues,
+  marked,
+  notRunSentence,
+  referencedIssues,
+  sectionParagraph,
+} from "../../_shared/markers.ts";
 
 export const TIERS = ["haiku", "sonnet", "opus"];
 // A plan spanning several PRs, never dispatched. Orthogonal to the tier, which
@@ -45,16 +52,8 @@ export const FAILED = ["failure", "timed_out", "startup_failure"];
 
 export const tierOf = (labels: string[]) => labels.find((l) => TIERS.includes(l));
 
-const mentions = (body: string | null | undefined, keywords: string): number[] =>
-  [...(body ?? "").matchAll(new RegExp(`\\b(?:${keywords})\\s+#(\\d+)`, "gi"))].map((m) => Number(m[1]));
-
-// Issues a PR body says it closes.
-export const linkedIssues = (body: string | null | undefined): number[] =>
-  mentions(body, "close[sd]?|fix(?:e[sd])?|resolve[sd]?");
-
-// Issues a PR body closes or only references (`Refs #n`, which leaves them open).
-export const referencedIssues = (body: string | null | undefined): number[] =>
-  mentions(body, "close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?");
+// Also read by survey-retro, so they live in markers.ts with the other body readers.
+export { linkedIssues, referencedIssues };
 
 const days = (today: Date, iso: string) => (+today - +new Date(iso)) / 864e5;
 

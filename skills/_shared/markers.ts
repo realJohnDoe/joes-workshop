@@ -64,3 +64,14 @@ export const notRunSentence = (body: string | null | undefined): string | undefi
   const t = s.trim().replace(/^[-*+]\s+/, "").replace(/\s+/g, " ");
   return t.length > 200 ? `${t.slice(0, 199)}…` : t;
 };
+
+const mentions = (body: string | null | undefined, keywords: string): number[] =>
+  [...(body ?? "").matchAll(new RegExp(`\\b(?:${keywords})\\s+#(\\d+)`, "gi"))].map((m) => Number(m[1]));
+
+// Issues a PR body says it closes, by GitHub's closing keywords.
+export const linkedIssues = (body: string | null | undefined): number[] =>
+  mentions(body, "close[sd]?|fix(?:e[sd])?|resolve[sd]?");
+
+// Issues a PR body closes or only references (`Refs #n`, which leaves them open).
+export const referencedIssues = (body: string | null | undefined): number[] =>
+  mentions(body, "close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?");
