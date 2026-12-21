@@ -250,13 +250,21 @@ describe("prVerdict", () => {
       assert.equal(v.kind, "review");
       assert.match(v.kind === "review" ? (v.why ?? "") : "", /branch is for #5 but the description doesn't reference it/);
     });
-    test("automerge PR whose description says a check was not run goes to review with the sentence", () => {
+    test("automerge PR with a `Not run:` line goes to review with that line", () => {
       const m = (body: string, dependabot = false) => prVerdict(pr({ labels: ["automerge"], body, dependabot }));
-      const v = m("Fixes #5.\n\nThe accessibility tree check was not run in headless Chromium. Rest is fine.");
+      const v = m("Fixes #5.\n\n## Acceptance check\n\n- Not run: the proxy refuses example.org; the reviewer checks the page by hand.\n- Ran the rest.");
       assert.equal(v.kind, "review");
-      assert.equal(whyOf(v), "description says a check was not run: The accessibility tree check was not run in headless Chromium.");
+      assert.equal(whyOf(v), "description says a check was not run: Not run: the proxy refuses example.org; the reviewer checks the page by hand.");
+      assert.equal(whyOf(m("Fixes #5.\n\n**Not run:** the device check.")), "description says a check was not run: **Not run:** the device check.");
       assert.equal(m("Fixes #5. Ran the check in headless Chromium; it passes.").kind, "merge");
-      assert.equal(m("Bumps foo. This release was not tested on Windows.", true).kind, "merge");
+      assert.equal(m("Bumps foo.\n\nNot run: Windows.", true).kind, "merge");
+    });
+    // Prose that mentions something not being run is not a skipped check (realJohnDoe/meridian#1523).
+    test("automerge PR whose prose mentions not running something is merged", () => {
+      const m = (body: string) => prVerdict(pr({ labels: ["automerge"], body })).kind;
+      assert.equal(m("Fixes #5.\n\nTrace maps: none. This is a package removal with no behaviour to trace, so I did not run `tracemap-pr`."), "merge");
+      assert.equal(m("Fixes #5.\n\n- Playwright e2e: n/a (no change under `parsers/`), so it was not run."), "merge");
+      assert.equal(m("Fixes #5. The old code was unverified; this adds a test."), "merge");
     });
     test("automerge-labelled PR is merged", () =>
       assert.equal(prVerdict(pr({ labels: ["automerge"] })).kind, "merge"));

@@ -48,13 +48,19 @@ export const sectionParagraph = (
 export const openQuestion = (body: string | null | undefined) =>
   sectionParagraph(body, DECISION, /^\s*(\*\*)?Decided:/im);
 
-// A PR description that says a check was not run.
-export const NOT_RUN = /\b(did not|didn't|not) (run|re-?run|re-?measured?|verified|tested)\b|\bunverified\b/i;
+// A PR description that says a check was not run: a line that starts with `Not run:`
+// (after an optional list bullet or bold). Only that form counts, so prose that
+// mentions something not being run, such as a skipped skill, holds nothing.
+export const NOT_RUN = /^[ \t]*(?:[-*+][ \t]+)?(?:\*\*)?Not run(?:\*\*)?:/im;
 
-/** The sentence in `body` that says a check was not run, cut to 200 characters; undefined when none. */
+// Prose that says something was not run, re-run, measured, verified or tested, anywhere.
+// Broader than NOT_RUN: the retro survey reads it as a sign a session skipped work.
+export const SAYS_NOT_RUN = /\b(did not|didn't|not) (run|re-?run|re-?measured?|verified|tested)\b|\bunverified\b/i;
+
+/** The `Not run:` line in `body`, cut to 200 characters; undefined when none. */
 export const notRunSentence = (body: string | null | undefined): string | undefined => {
-  const s = (body ?? "").split(/(?<=[.!?])\s+|\n+/).find((x) => NOT_RUN.test(x));
+  const s = (body ?? "").split("\n").find((x) => NOT_RUN.test(x));
   if (!s) return;
-  const t = s.trim().replace(/\s+/g, " ");
+  const t = s.trim().replace(/^[-*+]\s+/, "").replace(/\s+/g, " ");
   return t.length > 200 ? `${t.slice(0, 199)}…` : t;
 };
