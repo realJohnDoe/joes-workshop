@@ -4,13 +4,13 @@
 
 import type { Blocker } from "./bodyBlockers.ts";
 import type { GhCheckRun, GhComment, GhReview } from "../../_shared/github.ts";
-import { isWorkshopIssue, marked, notRunSentence, sectionParagraph } from "../../_shared/markers.ts";
+import { isPause, marked, notRunSentence, sectionParagraph } from "../../_shared/markers.ts";
 
 export const TIERS = ["haiku", "sonnet", "opus"];
 // A plan spanning several PRs, never dispatched. Orthogonal to the tier, which
-// says which model the plan session runs on. `opus-plan` is the retired form.
+// says which model the plan session runs on.
 export const PLAN = "plan";
-export const isPlan = (labels: string[]) => labels.includes(PLAN) || labels.includes("opus-plan");
+export const isPlan = (labels: string[]) => labels.includes(PLAN);
 
 // Ends every `switch` over a union: tsc then flags each one a new member isn't handled in.
 export const assertNever = (x: never): never => {
@@ -103,7 +103,7 @@ export type IssueFacts = {
 
 export const issueState = (issue: IssueFacts): IssueState => {
   const l = issue.labels;
-  if (isWorkshopIssue(issue.title) || issue.subIssues > 0) return { kind: "elsewhere" };
+  if (isPause(issue.title) || issue.subIssues > 0) return { kind: "elsewhere" };
   if (issue.cantPush) return { kind: "cantPush", repo: issue.cantPush };
   if (issue.linked) return { kind: "elsewhere" };
   // Assigned by the dispatch that made its PR, but the work is done: never again.

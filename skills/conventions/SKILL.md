@@ -81,4 +81,4 @@ When a task leaves pushed commits on a branch with no open PR, open one, even if
 | `ready-for-agent` | the maintainer only | The go-ahead to dispatch the issue (step 6, **Approval**). Agents never set it |
 | `waiting-for-human` | the dispatcher only, each run | The item is in the board's Waiting for human stage: a filter for GitHub, as fresh as the last run. Never set, remove or read it to decide anything |
 
-`decision-required` and `opus-plan` are retired: use a `## Decision needed` section, and `plan` with `opus`. The dispatcher still reads `opus-plan` as `plan` and ignores `decision-required`.
+`decision-required` and `opus-plan` are retired: use a `## Decision needed` section, and `plan` with `opus`.

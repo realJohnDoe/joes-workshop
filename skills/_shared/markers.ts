@@ -7,15 +7,9 @@
 // An issue that needs the maintainer to decide something says so in its body.
 export const DECISION = "Decision needed";
 
-// The maintainer pauses the workshop by opening an issue with this title in the home repo,
-// and resumes it by closing that issue.
-export const PAUSE_TITLE = "Pause workshop";
+// The maintainer pauses the workshop by opening an issue titled `Pause workshop` in the home
+// repo, and resumes it by closing that issue.
 export const isPause = (title: string) => /^pause workshop\b/i.test(title);
-// The retired digest issue. Matched only so the first `finish` after its retirement can
-// close it, and so it never shows as a card before then; remove once it is closed.
-export const isRetiredDigest = (title: string) => /^(Workshop|Farm) digest/.test(title);
-// The workshop's own issues in the home repo, which the board never shows as cards.
-export const isWorkshopIssue = (title: string) => isPause(title) || isRetiredDigest(title);
 
 // Heads the body of the issue the dispatcher files in the home repo when it can't push
 // to a repo; the board shows that issue as Stuck.
@@ -23,9 +17,7 @@ export const cantPushMarker = (repo: string) => `<!-- workshop-cant-push: ${repo
 /** The repo a can't-push issue's body names; undefined for any other body. */
 export const cantPushRepo = (body: string | null | undefined) => (body ?? "").match(/<!-- workshop-cant-push: (\S+) -->/)?.[1];
 
-// Comments written before the farm → workshop rename still carry `farm-` markers.
-export const marked = (c: { body: string }, m: string) =>
-  c.body.includes(m) || c.body.includes(m.replace("workshop", "farm"));
+export const marked = (c: { body: string }, m: string) => c.body.includes(m);
 
 // The first paragraph of a body's `## <heading>` section, on one line and cut
 // to 200 characters; `heading` itself when the section is empty. Undefined when

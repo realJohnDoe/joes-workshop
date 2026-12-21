@@ -46,7 +46,6 @@ export const REPO_NAME = /^[^/\s]+\/[^/\s]+$/;
 
 // The `--home owner/repo` argument, checked.
 export const homeArg = (): string => {
-  if (arg("--digest")) throw new Error("--digest is retired: pass --home owner/repo");
   const home = arg("--home");
   if (!home || !REPO_NAME.test(home)) throw new Error("pass --home owner/repo: the dispatcher's SKILL.md names the home repo");
   return home;

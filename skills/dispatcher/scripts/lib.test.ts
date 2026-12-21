@@ -88,7 +88,4 @@ describe("the pause state", () => {
     test("closed again: resumes once more", () =>
       assert.equal(state({ issue: pause(5, "closed", "2026-11-09T00:00:00Z"), comments: [...old, snapshot("2026-11-08T00:00:00Z")] }).state, "resume"));
   });
-
-  test("markers from before the farm → workshop rename count", () =>
-    assert.equal(state({ issue: pause(5, "open"), comments: [{ body: "<!-- farm-snapshot -->", created_at: "2026-11-02T00:00:00Z" }] }).state, "paused"));
 });
