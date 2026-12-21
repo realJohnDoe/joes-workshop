@@ -269,6 +269,16 @@ describe("assemble", () => {
     assert.ok(!f("Bump x from 4.3.2 to 4.4.0").includes("breaking changes"));
   });
 
+  test("a conflict alone on an automerge PR has the session merge it once green; nothing else does", () => {
+    const f = (extra: Any) =>
+      runOf([planRepo(snap(M, { prs: [pr(70, "Conflicting", { runs: green, ...extra })] }), OPTS)], 1).sessions[0].prompt;
+    const am = [{ name: "automerge" }];
+    assert.ok(f({ labels: am, mergeable: false }).includes("merge it yourself once your resolving push is green"));
+    assert.ok(!f({ labels: [], mergeable: false }).includes("merge it yourself"));
+    const redConflict = runOf([planRepo(snap(M, { prs: [pr(71, "Red and conflicting", { labels: am, runs: red, mergeable: false })] }), OPTS)], 1).sessions[0].prompt;
+    assert.ok(!redConflict.includes("merge it yourself"));
+  });
+
   test("without a session cap it starts nothing, lists nothing as not started, and queues every dispatch", () => {
     const run = runOf(plans());
     assert.deepEqual(run.sessions, []);
