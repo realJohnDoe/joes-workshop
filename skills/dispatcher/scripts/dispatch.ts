@@ -8,7 +8,7 @@
 //     reads again each repo where something merged, and claims the sessions it starts.
 //   finish [--no-run-marker] [--dry-run]  the last step of a run, once the sessions have
 //     finished: starts nothing and merges nothing; opens and closes the can't-push issues (not
-//     with --no-run-marker, drain's last step), closes the retired digest issue, puts
+//     with --no-run-marker, drain's last step), puts
 //     `waiting-for-human` on exactly the board's Waiting for human cards and starts the
 //     board workflow with this run's time and repos as its inputs (none with
 //     --no-run-marker, so the board keeps the last normal run's). --dry-run prints the
@@ -21,7 +21,6 @@
 // Every command reads GitHub through snapshot.ts and plans with plan.ts, which does no I/O.
 import { all, api, type GhIssue, names, post } from "../../_shared/github.ts";
 import { arg, flag, main, run as sh } from "../../_shared/cli.ts";
-import { isRetiredDigest, PAUSE_TITLE } from "../../_shared/markers.ts";
 import type { Repo } from "../../_shared/repos.ts";
 import { AUTOMERGE, DISPATCH, FOLLOWUP, linkedIssues, mergeRefusedBody, refusalText } from "./decide.ts";
 import { FOOTER, homeArg, loadConfig, readPause, REPO_NAME, unpushable } from "./lib.ts";
@@ -37,15 +36,9 @@ const COMMANDS: Record<string, string[]> = {
   finish: ["--no-run-marker", "--dry-run"],
   board: ["--last-run", "--repos-covered"],
 };
-// The retired ones are listed too, so passing one stops the run rather than being ignored.
-const FLAGS = [
-  "--followups-only", "--no-run-marker", "--dry-run", "--last-run", "--repos-covered",
-  "--no-digest", "--apply", "--digest-only", "--board-only", "--board-refresh",
-];
+const FLAGS = ["--followups-only", "--no-run-marker", "--dry-run", "--last-run", "--repos-covered"];
 const BOARD_REPO = "realJohnDoe/joes-workshop";
 const BOARD_WORKFLOW = "board.yml"; // builds the board and deploys it to Pages
-// The label that paused the workshop on the retired digest issue.
-const RETIRED_PAUSE_LABEL = "workshop-paused";
 const MAX_SESSIONS = Number(arg("--max-sessions", 4)); // across all repos
 const TODAY = new Date(arg("--today", new Date().toISOString().slice(0, 10)));
 // When this run ran, for the board.
@@ -118,13 +111,6 @@ main(() => {
 
   // One open issue per repo it can't push to; read dry or not, so the plan shows it.
   const cantPush = finish && !noRunMarker ? cantPushWrites(readCantPush(HOME), unpushableRepos) : { open: [], close: [] };
-  // The retired digest issue is closed. One that still pauses the workshop first gets a
-  // pause issue in its place, so closing it doesn't resume the workshop.
-  const digests = finish ? all<GhIssue>(`repos/${HOME}/issues?state=open&per_page=100`).filter((i) => !i.pull_request && isRetiredDigest(i.title)) : [];
-  const retire = {
-    close: digests.map((i) => i.number),
-    openPause: digests.some((i) => names(i).includes(RETIRED_PAUSE_LABEL)) && !["drain", "paused"].includes(pause!.state),
-  };
   // The last step mirrors the Waiting for human stage onto GitHub as a label; never
   // in a repo it can't push to. Read dry or not, so the plan shows it.
   const waitingLabel: LabelSync[] = finish
@@ -157,18 +143,6 @@ main(() => {
         return false;
       }
     };
-    const paused =
-      !retire.openPause ||
-      write(`pause issue in ${HOME}`, `repos/${HOME}/issues`, {
-        title: PAUSE_TITLE,
-        body: `The workshop is paused: the retired digest issue carried \`${RETIRED_PAUSE_LABEL}\`. Close this issue to resume it.${FOOTER}`,
-      });
-    for (const n of paused ? retire.close : []) {
-      write(`comment ${HOME}#${n}`, `repos/${HOME}/issues/${n}/comments`, {
-        body: `Retired: the workshop board keeps when the dispatcher last ran and which repos it covered, and the workshop is paused by opening a \`${PAUSE_TITLE}\` issue here and resumed by closing it.${FOOTER}`,
-      });
-      write(`close ${HOME}#${n}`, `repos/${HOME}/issues/${n}`, { state: "closed", state_reason: "completed" }, "PATCH");
-    }
     for (const { repo, add, remove } of waitingLabel) {
       for (const n of add) write(`label ${repo}#${n}`, `repos/${repo}/issues/${n}/labels`, { labels: [WAITING_LABEL] });
       for (const n of remove) write(`unlabel ${repo}#${n}`, `repos/${repo}/issues/${n}/labels/${WAITING_LABEL}`, {}, "DELETE");
@@ -184,7 +158,7 @@ main(() => {
         ...common,
         notStarted: run.notStarted,
         cantPush,
-        ...(finish && { retire, boardInputs: boardInputs ?? null }),
+        ...(finish && { boardInputs: boardInputs ?? null }),
         waitingLabel,
         board: boardOut,
         ...(refresh && { boardRefresh: refresh }),

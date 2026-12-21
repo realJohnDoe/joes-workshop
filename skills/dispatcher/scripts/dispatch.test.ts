@@ -283,9 +283,8 @@ describe("dispatch apply, merge refused", () => {
 });
 
 describe("dispatch finish", () => {
-  // The retired digest issues, and a can't-push issue for a repo it can push to again.
+  // A can't-push issue for a repo it can push to again.
   const stale = issue(95, `Workshop can't push to ${T}`, [], { body: `<!-- workshop-cant-push: ${T} -->\nold` });
-  const digests = [issue(90, "Workshop digest — 2026-11-06", []), issue(91, "Workshop digest", [])];
   const waiting = {
     ...labelled(M, [
       issue(13, "Meridian needs a call", ["sonnet", "waiting-for-human"]),
@@ -294,7 +293,7 @@ describe("dispatch finish", () => {
     ]),
     ...labelled(T, []),
   };
-  const fixture = world({ homeIssues: [...digests, stale], extra: waiting });
+  const fixture = world({ homeIssues: [stale], extra: waiting });
   const res = run("dispatch.ts", ["finish"], fixture, { apply: true });
   const d = (r: Any, path: string) => r.writes.filter((w: Any) => w.path === `repos/${HOME}/issues/${path}`);
 
@@ -303,31 +302,6 @@ describe("dispatch finish", () => {
     assert.deepEqual(res.plan.sessions, []);
     assert.deepEqual(res.plan.notStarted, []);
     assert.deepEqual(res.writes.filter((w) => !w.path.startsWith(`repos/${HOME}/`) && !/\/issues\/\d+\/labels/.test(w.path)), []);
-  });
-
-  test("closes the retired digest issues with a comment, and opens no pause issue for unpaused ones", () => {
-    assert.deepEqual(res.plan.retire, { close: [90, 91], openPause: false });
-    for (const n of [90, 91]) {
-      assert.match(d(res, `${n}/comments`)[0].body.body, /Retired/);
-      assert.deepEqual([d(res, `${n}`)[0].body.state, d(res, `${n}`)[0].body.state_reason], ["closed", "completed"]);
-    }
-    assert.equal(res.writes.filter((w) => w.path === `repos/${HOME}/issues`).length, 0);
-  });
-
-  test("a retired digest that pauses the workshop gets a pause issue first, so closing it doesn't resume", () => {
-    const paused = run("dispatch.ts", ["finish"], world({ homeIssues: [issue(91, "Workshop digest", ["workshop-paused"])], extra: waiting }), { apply: true });
-    assert.equal(paused.status, 0, paused.stderr);
-    assert.deepEqual(paused.plan.retire, { close: [91], openPause: true });
-    const home = paused.writes.filter((w: Any) => w.path.startsWith(`repos/${HOME}/issues`)).map((w: Any) => w.path);
-    assert.deepEqual(home, [`repos/${HOME}/issues`, `repos/${HOME}/issues/91/comments`, `repos/${HOME}/issues/91`]);
-    assert.equal(paused.writes.find((w: Any) => w.path === `repos/${HOME}/issues`).body.title, "Pause workshop");
-  });
-
-  test("a retired digest that pauses the workshop opens none while a pause issue is open", () => {
-    const both = world({ homeIssues: [issue(91, "Workshop digest", ["workshop-paused"]), issue(92, "Pause workshop", [])], homeComments: { 92: [] }, extra: waiting });
-    const r = run("dispatch.ts", ["finish"], both, { apply: true });
-    assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(r.plan.retire, { close: [91], openPause: false });
   });
 
   test("closes the can't-push issue of a repo it can push to again", () => {
@@ -356,7 +330,6 @@ describe("dispatch finish", () => {
     assert.equal(dry.status, 0, dry.stderr);
     assert.equal(dry.plan.applied, false);
     assert.deepEqual(dry.plan.waitingLabel, res.plan.waitingLabel);
-    assert.deepEqual(dry.plan.retire, res.plan.retire);
     assert.deepEqual(dry.plan.boardInputs, res.plan.boardInputs);
     assert.equal(dry.plan.boardRefresh, undefined);
   });
@@ -400,7 +373,6 @@ describe("dispatch board, the board workflow's build", () => {
     assert.equal(res.plan.board.lastRun, "2026-11-12T20:00:00.000Z");
     assert.equal(res.plan.board.state, "paused");
     assert.deepEqual(res.plan.board.paused, { since: "2026-11-13", snapshot: "https://github.com/x/issues/50#c1" });
-    assert.ok(!("digest" in res.plan.board));
   });
 
   test("with inputs, covers and shows those instead", () => {
@@ -427,7 +399,7 @@ describe("dispatch board, the board workflow's build", () => {
     assert.deepEqual(res.writes, []);
     assert.equal(res.gitCalls.some((c) => c.args.includes("--dry-run")), false);
     assert.deepEqual(res.plan.unpushable, []);
-    for (const k of ["sessions", "notStarted", "retire", "boardRefresh"]) assert.ok(!(k in res.plan), k);
+    for (const k of ["sessions", "notStarted", "boardRefresh"]) assert.ok(!(k in res.plan), k);
   });
 
   test("no inputs and no live board stops it with why", () => {
@@ -448,11 +420,7 @@ describe("the command line", () => {
     const none = run("dispatch.ts", [], world());
     assert.equal(none.status, 1);
     assert.match(none.stderr, /name a command first: dispatch\.ts plan\|apply\|finish\|board/);
-    const retired = run("dispatch.ts", ["finish", "--apply", "--digest-only"], world());
-    assert.equal(retired.status, 1);
-    assert.match(retired.stderr, /--apply, --digest-only: not an option of `dispatch\.ts finish`/);
     assert.match(run("dispatch.ts", ["board", "--dry-run"], world()).stderr, /--dry-run: not an option/);
-    assert.match(run("dispatch.ts", ["finish", "--no-digest"], world()).stderr, /--no-digest: not an option/);
   });
 });
 
@@ -469,12 +437,10 @@ describe("the repos are the ones attached", () => {
     assert.match(res.stderr, /--repos names repos not checked out under .*: realjohndoe\/tracemap/);
     assert.equal(res.stdout, "");
   });
-  test("no --home stops the run, and the retired --digest says so", () => {
+  test("no --home stops the run", () => {
     const res = spawnSync(process.execPath, [join(here, "dispatch.ts"), "plan"], { encoding: "utf8" });
     assert.equal(res.status, 1);
     assert.match(res.stderr, /pass --home owner\/repo/);
-    const old = spawnSync(process.execPath, [join(here, "dispatch.ts"), "plan", "--digest", HOME], { encoding: "utf8" });
-    assert.match(old.stderr, /--digest is retired: pass --home owner\/repo/);
   });
   test("run from inside the skill's folder without --checkouts stops the run", () => {
     // An installed plugin's skill folder isn't a git clone, so copy the scripts out of this one.

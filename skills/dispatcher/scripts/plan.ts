@@ -5,7 +5,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type GhIssue, type GhPull, names } from "../../_shared/github.ts";
-import { cantPushRepo, isWorkshopIssue, openQuestion } from "../../_shared/markers.ts";
+import { cantPushRepo, isPause, openQuestion } from "../../_shared/markers.ts";
 import {
   afterMerge,
   assertNever,
@@ -288,7 +288,7 @@ export function planRepo(s: RepoSnapshot, opts: PlanOptions): RepoPlan {
 
   // Claimed by a dispatch, still no PR: stuck. Claimed by hand but ready for an agent: ask.
   for (const i of issues.filter((i) => i.assignees.length && !linked.has(i.number))) {
-    if (isWorkshopIssue(i.title) || cantPushRepo(i.body) || (i.sub_issues_summary?.total ?? 0) > 0 || doneStep(i)) continue;
+    if (isPause(i.title) || cantPushRepo(i.body) || (i.sub_issues_summary?.total ?? 0) > 0 || doneStep(i)) continue;
     const at = s.dispatchedAt.get(i.number) ?? null;
     const state = claimState({ ready: names(i).includes(READY), dispatchedAt: at });
     switch (state.kind) {
