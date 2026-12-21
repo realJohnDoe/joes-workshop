@@ -69,6 +69,22 @@ const repoFixture = (repo: string, { issues, prs, labels = ALL_LABELS }: Any) =>
   return f;
 };
 
+// The closed-issue search over both repos and its timelines, which only `board` reads.
+const CLOSED = {
+  [`search/issues?q=repo:${M} repo:${T} is:issue is:closed reason:completed`]: {
+    items: [
+      issue(1, "Old", ["sonnet"], { closed_at: "2026-11-01T00:00:00Z", repository_url: `https://api.github.com/repos/${M}` }),
+      issue(2, "Done", ["haiku"], { closed_at: "2026-11-12T00:00:00Z", repository_url: `https://api.github.com/repos/${T}` }),
+    ],
+  },
+  [`repos/${M}/issues/1/timeline`]: [],
+  [`repos/${T}/issues/2/timeline`]: [
+    { event: "cross-referenced", source: { issue: { number: 7, pull_request: { merged_at: "2026-11-12T00:00:00Z" } } } },
+    { event: "cross-referenced", source: { issue: { number: 8, pull_request: { merged_at: "2026-11-12T01:00:00Z" } } } },
+    { event: "cross-referenced", source: { issue: { number: 9, pull_request: { merged_at: null } } } },
+  ],
+};
+
 // `homeIssues` are the home repo's open issues, `homeClosed` its newest closed ones, and
 // `homeComments` the comments on any of them, by number.
 const world = ({
@@ -102,18 +118,6 @@ const world = ({
     labels: [{ name: "haiku" }, { name: "sonnet" }, { name: "ready-for-agent" }],
   }),
   user: { login: "workshop-bot" },
-  [`search/issues?q=repo:${M} repo:${T} is:issue is:closed reason:completed`]: {
-    items: [
-      issue(1, "Old", ["sonnet"], { closed_at: "2026-11-01T00:00:00Z", repository_url: `https://api.github.com/repos/${M}` }),
-      issue(2, "Done", ["haiku"], { closed_at: "2026-11-12T00:00:00Z", repository_url: `https://api.github.com/repos/${T}` }),
-    ],
-  },
-  [`repos/${M}/issues/1/timeline`]: [],
-  [`repos/${T}/issues/2/timeline`]: [
-    { event: "cross-referenced", source: { issue: { number: 7, pull_request: { merged_at: "2026-11-12T00:00:00Z" } } } },
-    { event: "cross-referenced", source: { issue: { number: 8, pull_request: { merged_at: "2026-11-12T01:00:00Z" } } } },
-    { event: "cross-referenced", source: { issue: { number: 9, pull_request: { merged_at: null } } } },
-  ],
   [`repos/${HOME}/issues`]: homeIssues,
   [`repos/${HOME}/issues?state=closed`]: homeClosed,
   ...Object.fromEntries(
@@ -143,11 +147,7 @@ const run = (
   }
   mkdirSync(join(checkouts, "notes"), { recursive: true });
   mkdirSync(join(checkouts, "scratch", ".git"), { recursive: true });
-  // The board's closed-issue search names every covered repo; answer it empty unless the fixture does.
-  const only = args.includes("--repos") ? args[args.indexOf("--repos") + 1].split(",") : null;
-  const covered = [M, T, ...attach].sort().filter((r) => !missing.includes(r) && (!only || only.includes(r)));
-  const closedKey = `search/issues?q=${covered.map((r) => `repo:${r}`).join(" ")} is:issue is:closed reason:completed`;
-  writeFileSync(join(dir, "fixture.json"), JSON.stringify({ [closedKey]: { items: [] }, ...(fixture as object) }));
+  writeFileSync(join(dir, "fixture.json"), JSON.stringify(fixture));
   const log = join(dir, "writes.jsonl");
   const gitLog = join(dir, "git.jsonl");
   writeFileSync(log, "");
@@ -192,12 +192,6 @@ describe("dispatch plan", () => {
     assert.deepEqual(res.plan.missingLabels, [{ repo: T, missing: ["opus", "plan", "automerge", "preview", "waiting-for-human"] }]);
     assert.deepEqual(res.plan.waitingLabel, []);
   });
-
-  test("the board's closed issues come newest first with their merged PRs", () =>
-    assert.deepEqual(
-      res.plan.board.stages.closed.map((c: Any) => [c.repo, c.number, c.prs]),
-      [[T, 2, [7, 8]], [M, 1, undefined]],
-    ));
 });
 
 describe("dispatch apply", () => {
@@ -356,10 +350,9 @@ describe("dispatch board, the board workflow's build", () => {
   // the live board, as the last build left it, names the repos to cover. The workshop is paused.
   const snapshot = { body: "<!-- workshop-snapshot -->\nWorkshop paused.", created_at: "2026-11-13T00:00:00Z", html_url: "https://github.com/x/issues/50#c1", user: { login: "b", type: "User" } };
   const PAGES = "https://realjohndoe.github.io/joes-workshop/";
-  const { [`search/issues?q=repo:${M} repo:${T} is:issue is:closed reason:completed`]: closedMT, ...w } = world({ homeComments: { 50: [snapshot] } }) as Any;
   // No merged-since search in the fixture: the board reads none.
   const fixture = {
-    ...Object.fromEntries(Object.entries({ ...repoFixture(HOME, { issues: [], prs: [] }), ...w }).filter(([k]) => !k.includes("is:merged"))),
+    ...Object.fromEntries(Object.entries({ ...repoFixture(HOME, { issues: [], prs: [] }), ...world({ homeComments: { 50: [snapshot] } }), ...CLOSED }).filter(([k]) => !k.includes("is:merged"))),
     [`repos/${HOME}/issues`]: [issue(50, "Pause workshop", [])],
     [`search/issues?q=repo:${HOME} repo:${M} repo:${T} is:issue is:closed reason:completed`]: { items: [] },
     [`repos/${HOME}/pages`]: { html_url: PAGES },
@@ -376,15 +369,16 @@ describe("dispatch board, the board workflow's build", () => {
   });
 
   test("with inputs, covers and shows those instead", () => {
-    const given = { ...fixture, [`search/issues?q=repo:${M} repo:${T} is:issue is:closed reason:completed`]: closedMT };
-    const r = run("dispatch.ts", ["board", "--repos-covered", `${M} ${T}`, "--last-run", "2026-11-13T17:00:00.000Z"], given, { missing: [M, T] });
+    const r = run("dispatch.ts", ["board", "--repos-covered", `${M} ${T}`, "--last-run", "2026-11-13T17:00:00.000Z"], fixture, { missing: [M, T] });
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(r.plan.repos, [M, T]);
     assert.equal(r.plan.board.lastRun, "2026-11-13T17:00:00.000Z");
+    // Closed: newest first, with their merged PRs
+    assert.deepEqual(r.plan.board.stages.closed.map((c: Any) => [c.repo, c.number, c.prs]), [[T, 2, [7, 8]], [M, 1, undefined]]);
   });
 
   test("reuses the live board's merged PRs for an issue closed the same day, and reads the rest", () => {
-    const { [`repos/${T}/issues/2/timeline`]: _, ...noTimeline } = { ...fixture, [`search/issues?q=repo:${M} repo:${T} is:issue is:closed reason:completed`]: closedMT } as Any;
+    const { [`repos/${T}/issues/2/timeline`]: _, ...noTimeline } = fixture as Any;
     const cached = (number: number, day: string, prs: number[]) => ({ repo: T, kind: "issue", number, title: "x", url: "u", prs, reason: `closed ${day}` });
     const live = { ...fixture[`${PAGES}board.json`], stages: { closed: [cached(2, "2026-11-12", [99])] } };
     const r = run("dispatch.ts", ["board", "--repos-covered", `${M} ${T}`, "--last-run", "2026-11-13T17:00:00.000Z"], { ...noTimeline, [`${PAGES}board.json`]: live }, { missing: [M, T] });
@@ -405,6 +399,7 @@ describe("dispatch board, the board workflow's build", () => {
   test("no inputs and no live board stops it with why", () => {
     const fresh = run("dispatch.ts", ["board"], world());
     assert.equal(fresh.status, 1);
+    assert.match(fresh.stderr, /live board not read: .*fake gh: no fixture/s);
     assert.match(fresh.stderr, /no covered repos: pass --repos-covered, or run the dispatcher once first/);
   });
 

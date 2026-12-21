@@ -4,6 +4,7 @@
 // Usage: node dispatch.ts <command> --home owner/repo [--max-sessions N] [--max-followups N]
 //   [--today YYYY-MM-DD] [--repos o/r,...] [--checkouts dir]
 //   plan [--followups-only]   the dry run: prints the plan and writes nothing.
+//     Only `board` fills the board's Closed stage; the other commands leave it empty.
 //   apply [--followups-only]  creates the labels a repo is missing, merges the automerge PRs,
 //     reads again each repo where something merged, and claims the sessions it starts.
 //   finish [--no-run-marker] [--dry-run]  the last step of a run, once the sessions have
@@ -89,7 +90,8 @@ main(() => {
     generated: NOW,
     repos: repos.map((r) => r.repo),
     ...(last?.lastRun && { lastRun: last.lastRun }),
-    closed: fetchClosed(repos, live().stages?.closed),
+    // Only the deployed board shows Closed, and it costs a timeline read per closed issue.
+    closed: board ? fetchClosed(repos, live().stages?.closed) : [],
   });
   // Read where the board is the output that matters: a paused board says so.
   const pause = board || finish ? readPause(HOME) : undefined;
@@ -272,12 +274,13 @@ function lastRun(liveBoard: () => Partial<Board>): { repos: string[]; lastRun?: 
   return { repos, ...(at && { lastRun: at }) };
 }
 
-// The deployed board.json, or {} when there is none or it can't be read.
+// The deployed board.json, or {}, with why on stderr, when there is none or it can't be read.
 function liveBoard(HOME: string): Partial<Board> {
   try {
     const url = new URL("board.json", api<{ html_url: string }>(`repos/${HOME}/pages`).html_url);
     return JSON.parse(sh("curl", ["-fsS", url.href]));
-  } catch {
+  } catch (e) {
+    console.error(`live board not read: ${(e as Error).message.trim()}`);
     return {};
   }
 }
