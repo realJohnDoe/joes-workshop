@@ -216,8 +216,8 @@ export function planRepo(s: RepoSnapshot, opts: PlanOptions): RepoPlan {
             feedback: v.feedback.map((c) => c.html_url),
             bot,
             major: bot && isMajorBump(pr.title),
-            // A conflict alone holds an `automerge` PR: the session merges it once its resolving push is green.
-            mergeAfter: names(pr).includes(AUTOMERGE) && v.conflict && !v.noCi && v.failing.length === 0 && v.feedback.length === 0,
+            // The session lands an `automerge` PR itself, looping on CI and conflicts; a major bump waits for review.
+            mergeAfter: names(pr).includes(AUTOMERGE) && !(bot && isMajorBump(pr.title)),
           },
         });
         break;
@@ -403,7 +403,7 @@ export function prompt(c: Followup | Dispatch): string {
           : []),
       ...(b.mergeAfter
         ? [
-            `This PR is labelled \`${AUTOMERGE}\` and only the conflict held it, so merge it yourself once your resolving push is green, rather than leaving it for the next run. Only if you resolved the conflict without changing anything else, and the PR still has the \`${AUTOMERGE}\` label (put it back first, as above, if the push removed it). Wait for CI on your pushed commit (\`gh pr checks ${c.pr} --repo ${repo} --watch\`; every check must pass, and if none appears, don't merge), then check the PR is still not conflicting and has no unanswered review feedback, that its description has no line starting \`Not run:\` (Dependabot's excepted), and that on a \`claude/issue-N\` branch it says \`Fixes #N\` or \`Refs #N\`. Then merge pinned to the head you checked: \`gh api -X PUT repos/${repo}/pulls/${c.pr}/merge -f sha=<head sha> -f merge_method=merge\`. If any check fails or GitHub refuses, don't merge and don't retry in a loop: comment on the PR with what you saw, and the dispatcher takes it from there on its next run.`,
+            `This PR is labelled \`${AUTOMERGE}\`, so land it yourself rather than leaving it for the next run, if it still has the label (put it back first, as above, if your push removed it). ${mergeSteps(repo, String(c.pr), "your pushed commit", b.base)}`,
           ]
         : []),
       `Do not subscribe to PR activity: the dispatcher checks this PR again on its next run.`,
@@ -420,10 +420,18 @@ export function prompt(c: Followup | Dispatch): string {
     `If you can't open a PR (the issue is obsolete, blocked, or only partly doable), comment on the issue with what you found, what is left and, for an obsolete issue, the evidence. Don't close the issue or add \`ready-for-agent\`.`,
     c.tier === "opus"
       ? `Don't label the PR \`${AUTOMERGE}\`: it waits for the maintainer's review.`
-      : `Label the PR \`${AUTOMERGE}\`: the dispatcher merges it once green.`,
+      : `Label the PR \`${AUTOMERGE}\` unless the \`conventions\` skill says to leave it off (a \`## Decision needed\` section). Then land it yourself rather than leaving it for the next run, if it still has the label: ${mergeSteps(repo, "<pr>", "the head commit you pushed", base)}`,
     `Do not subscribe to PR activity: the dispatcher follows up on red CI and review comments.`,
     end,
   ].join("\n");
+}
+
+// How a session lands an `automerge` PR itself: a bounded loop that fixes red CI and conflicts,
+// then merges with the guards the dispatcher's own merge has (`prVerdict` in decide.ts). When it
+// gives up it leaves the PR, and the next run decides.
+const LAND_ROUNDS = 3;
+function mergeSteps(repo: string, pr: string, head: string, base: string) {
+  return `Loop at most ${LAND_ROUNDS} rounds: wait for CI on ${head} (\`gh pr checks ${pr} --repo ${repo} --watch\`); if a check fails, reproduce it, fix only that, run the checks ${repo}'s CLAUDE.md asks for and push; if the PR conflicts with \`${base}\`, merge \`${base}\` into the branch, resolve and push; then go round again on the new head. Never merge unless every check passes (if none appears after a push that should start CI, don't merge). Once green, check the PR is not draft or conflicting and has no unanswered review feedback, that its description has no line starting \`Not run:\` (Dependabot's excepted), and that on a \`claude/issue-N\` branch it says \`Fixes #N\` or \`Refs #N\`. Then merge pinned to the head you checked: \`gh api -X PUT repos/${repo}/pulls/${pr}/merge -f sha=<head sha> -f merge_method=merge\`. If it is still red or conflicting after ${LAND_ROUNDS} rounds, or a guard fails or GitHub refuses, don't merge and don't loop further: comment on the PR with what you tried and saw, and the dispatcher takes it from there on its next run.`;
 }
 
 // The lines that put a session in its own worktree of its repo's clone.
