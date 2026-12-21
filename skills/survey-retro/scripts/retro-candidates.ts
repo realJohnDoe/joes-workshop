@@ -6,11 +6,8 @@
 // Usage: node retro-candidates.ts --repo owner/repo --since YYYY-MM-DD
 import { arg, main } from "../../_shared/cli.ts";
 import { pages } from "../../_shared/github.ts";
-import { SAYS_NOT_RUN } from "../../_shared/markers.ts";
+import { linkedIssues, SAYS_NOT_RUN } from "../../_shared/markers.ts";
 import { sessionPrs } from "../../_shared/sessions.ts";
-
-const fixes = (body: string) =>
-  [...body.matchAll(/(?:fix|fixes|close|closes|resolves)\s+#(\d+)/gi)].map((m) => m[1]);
 
 main(() => {
   const repo = arg("--repo");
@@ -24,14 +21,14 @@ main(() => {
     () => false,
   );
   const issueCount: Record<string, number> = {};
-  for (const p of prs) for (const n of fixes(p.body)) issueCount[n] = (issueCount[n] ?? 0) + 1;
+  for (const p of prs) for (const n of linkedIssues(p.body)) issueCount[n] = (issueCount[n] ?? 0) + 1;
   const reverted = prs.map((p) => p.title.match(/^Revert "(.*)"$/)?.[1]).filter(Boolean);
   const rows = prs
     .map((p) => {
       const s = [];
       if (failed.some((w) => w.head_branch === p.ref && (!p.closedAt || w.created_at < p.closedAt))) s.push("red-ci");
       if (SAYS_NOT_RUN.test(p.body)) s.push("not-run");
-      if (fixes(p.body).some((n) => issueCount[n] > 1) || /follow-?up/i.test(p.title)) s.push("follow-up");
+      if (linkedIssues(p.body).some((n) => issueCount[n] > 1) || /follow-?up/i.test(p.title)) s.push("follow-up");
       if (reverted.includes(p.title)) s.push("reverted");
       if (p.abandoned) s.push("abandoned");
       return { ...p, s };
