@@ -403,7 +403,7 @@ export function prompt(c: Followup | Dispatch): string {
           : []),
       ...(b.mergeAfter
         ? [
-            `This PR is labelled \`${AUTOMERGE}\` and only the conflict held it, so merge it yourself once your resolving push is green, rather than leaving it for the next run. Only if you resolved the conflict without changing anything else, and the PR still has the \`${AUTOMERGE}\` label (put it back first, as above, if the push removed it). Wait for CI on your pushed commit (\`gh pr checks ${c.pr} --repo ${repo} --watch\`; every check must pass, and if none appears, don't merge), then check the PR is still not conflicting and has no unanswered review feedback, that its description has no line starting \`Not run:\` (Dependabot's excepted), and that on a \`claude/issue-N\` branch it says \`Fixes #N\` or \`Refs #N\`. Then merge pinned to the head you checked: \`gh api -X PUT repos/${repo}/pulls/${c.pr}/merge -f sha=<head sha> -f merge_method=merge\`. If any check fails or GitHub refuses, don't merge and don't retry in a loop: comment on the PR with what you saw, and the dispatcher takes it from there on its next run.`,
+            `This PR is labelled \`${AUTOMERGE}\` and only the conflict held it, so merge it yourself once your resolving push is green, rather than leaving it for the next run. Only if you resolved the conflict without changing anything else, and the PR still has the \`${AUTOMERGE}\` label (put it back first, as above, if the push removed it). ${mergeSteps(repo, String(c.pr), "your pushed commit")}`,
           ]
         : []),
       `Do not subscribe to PR activity: the dispatcher checks this PR again on its next run.`,
@@ -420,10 +420,16 @@ export function prompt(c: Followup | Dispatch): string {
     `If you can't open a PR (the issue is obsolete, blocked, or only partly doable), comment on the issue with what you found, what is left and, for an obsolete issue, the evidence. Don't close the issue or add \`ready-for-agent\`.`,
     c.tier === "opus"
       ? `Don't label the PR \`${AUTOMERGE}\`: it waits for the maintainer's review.`
-      : `Label the PR \`${AUTOMERGE}\`: the dispatcher merges it once green.`,
+      : `Label the PR \`${AUTOMERGE}\` unless the \`conventions\` skill says to leave it off (a \`## Decision needed\` section). Then merge it yourself rather than leaving it for the next run, if it still has the label: ${mergeSteps(repo, "<pr>", "the head commit you pushed")}`,
     `Do not subscribe to PR activity: the dispatcher follows up on red CI and review comments.`,
     end,
   ].join("\n");
+}
+
+// How a session merges an `automerge` PR itself, with the guards the dispatcher's own merge has
+// (`prVerdict` in decide.ts). If any fails it leaves the PR, and the next run decides.
+function mergeSteps(repo: string, pr: string, head: string) {
+  return `Wait for CI on ${head} (\`gh pr checks ${pr} --repo ${repo} --watch\`; every check must pass, and if none appears, don't merge), then check the PR is not draft or conflicting and has no unanswered review feedback, that its description has no line starting \`Not run:\` (Dependabot's excepted), and that on a \`claude/issue-N\` branch it says \`Fixes #N\` or \`Refs #N\`. Then merge pinned to the head you checked: \`gh api -X PUT repos/${repo}/pulls/${pr}/merge -f sha=<head sha> -f merge_method=merge\`. If any check fails or GitHub refuses, don't merge and don't retry in a loop: comment on the PR with what you saw, and the dispatcher takes it from there on its next run.`;
 }
 
 // The lines that put a session in its own worktree of its repo's clone.

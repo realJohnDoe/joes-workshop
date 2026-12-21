@@ -257,6 +257,8 @@ describe("assemble", () => {
     const [, followup, dispatch] = sessions;
     assert.ok(followup.prompt.includes("- CI failing: build: https://ci/1"));
     assert.ok(dispatch.prompt.includes("Label the PR `automerge`"));
+    assert.ok(dispatch.prompt.includes("merge it yourself rather than leaving it for the next run"));
+    assert.ok(dispatch.prompt.includes("gh pr checks <pr> --repo"));
     assert.ok(dispatch.prompt.includes("`Fixes #4`, or `Refs #4` when"));
     assert.ok(dispatch.prompt.includes("If you can't open a PR"));
   });
