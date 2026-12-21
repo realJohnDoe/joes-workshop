@@ -6,7 +6,7 @@
 // Usage: node retro-candidates.ts --repo owner/repo --since YYYY-MM-DD
 import { arg, main } from "../../_shared/cli.ts";
 import { pages } from "../../_shared/github.ts";
-import { NOT_RUN } from "../../_shared/markers.ts";
+import { SAYS_NOT_RUN } from "../../_shared/markers.ts";
 import { sessionPrs } from "../../_shared/sessions.ts";
 
 const fixes = (body: string) =>
@@ -30,7 +30,7 @@ main(() => {
     .map((p) => {
       const s = [];
       if (failed.some((w) => w.head_branch === p.ref && (!p.closedAt || w.created_at < p.closedAt))) s.push("red-ci");
-      if (NOT_RUN.test(p.body)) s.push("not-run");
+      if (SAYS_NOT_RUN.test(p.body)) s.push("not-run");
       if (fixes(p.body).some((n) => issueCount[n] > 1) || /follow-?up/i.test(p.title)) s.push("follow-up");
       if (reverted.includes(p.title)) s.push("reverted");
       if (p.abandoned) s.push("abandoned");
