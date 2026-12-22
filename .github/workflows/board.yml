@@ -7,7 +7,7 @@
 # lives only in the Timetable routine.
 # See skills/dispatcher/SKILL.md, "Developing".
 #
-# Runs every half hour, which picks up changes in every workshop repo; on this repo's
+# Runs every 15 minutes, which picks up changes in every workshop repo; on this repo's
 # issue and PR changes and finished test runs, which show at once; when main changes the
 # page or the scripts; when the dispatcher's last step starts it; and by hand
 # (Actions > Workshop board > Run workflow).
@@ -15,7 +15,7 @@ name: Workshop board
 
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "7,22,37,52 * * * *"
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled]
   # _target, so PRs from forks and Dependabot get the same run. It never checks out the

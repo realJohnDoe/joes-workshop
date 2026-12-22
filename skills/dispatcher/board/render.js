@@ -31,7 +31,7 @@ export const render = (board, now = new Date()) => {
     notices.push(
       `<p class="notice paused">${link(board.paused.snapshot, `Paused since ${board.paused.since.slice(0, 10)}. Nothing is dispatched or merged.`)}</p>`,
     );
-  // The board workflow refreshes it every half hour and the dispatcher runs twice a
+  // The board workflow is scheduled every 15 minutes and the dispatcher runs twice a
   // day, so either one quiet for a day has stopped.
   const days = (/** @type {string} */ iso) => Math.floor((now.getTime() - Date.parse(iso)) / DAY);
   if (days(board.generated) >= 1)

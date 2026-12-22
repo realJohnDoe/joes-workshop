@@ -6,7 +6,7 @@ Claude Code skills shared across my repositories, as one plugin (`joes-workshop`
 
 This repo was called `agent-skills` until it was renamed to `joes-workshop`; the marketplace carries the new name.
 
-**[Workshop board](https://realjohndoe.github.io/joes-workshop/)**: a read-only page with every open issue and PR of the workshop by stage, rebuilt every half hour by [`board.yml`](.github/workflows/board.yml).
+**[Workshop board](https://realjohndoe.github.io/joes-workshop/)**: a read-only page with every open issue and PR of the workshop by stage, rebuilt every 15 minutes by [`board.yml`](.github/workflows/board.yml).
 
 ```
 /plugin marketplace add realJohnDoe/joes-workshop
