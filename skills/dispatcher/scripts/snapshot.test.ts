@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { fakeBin } from "../../_shared/fake-bin.ts";
-import { fetchRepo } from "./snapshot.ts";
+import { fetchClosed, fetchRepo } from "./snapshot.ts";
 
 type Any = any;
 const M = "realJohnDoe/meridian";
@@ -112,5 +112,45 @@ describe("what it reads", () => {
       [`repos/${M}/issues/60/comments`]: [{ body: "<!-- workshop-dispatch -->\nx", created_at: at }, { body: "later", created_at: "2026-11-13T00:00:00Z" }],
     });
     assert.deepEqual([...s.dispatchedAt], [[60, at], [61, null]]);
+  });
+});
+
+describe("the Closed stage's merged PRs", () => {
+  const set = (fixture: Any) => {
+    const file = join(mkdtempSync(join(tmpdir(), "workshop-closed-")), "fixture.json");
+    writeFileSync(file, JSON.stringify(fixture));
+    process.env.FAKE_GH_FIXTURE = file;
+  };
+  const closed = (n: number, repo: string, at: string) =>
+    issue(n, { closed_at: at, repository_url: `https://api.github.com/repos/${repo}`, labels: [{ name: "haiku" }] });
+  const merged = (n: number) => ({ event: "cross-referenced", source: { issue: { number: n, pull_request: { merged_at: "2026-11-12T00:00:00Z" } } } });
+  const search = `search/issues?q=repo:${M} repo:${X} is:issue is:closed reason:completed`;
+  const world = (items: Any[], timelines: Any = {}) => ({ [search]: { items }, ...timelines });
+  const repos = [M, X].map((repo) => ({ repo, name: repo.split("/")[1], path: "" }));
+  const card = (number: number, day: string, prs: number[]) => ({ repo: X, kind: "issue" as const, number, title: "x", url: "u", prs, reason: `closed ${day}` });
+
+  test("newest first, each with the merged PRs that mention it, once and not the unmerged ones", () => {
+    set(
+      world([closed(1, M, "2026-11-01T00:00:00Z"), closed(2, X, "2026-11-12T00:00:00Z")], {
+        [`repos/${M}/issues/1/timeline`]: [],
+        [`repos/${X}/issues/2/timeline`]: [
+          merged(7),
+          merged(8),
+          merged(8),
+          { event: "cross-referenced", source: { issue: { number: 9, pull_request: { merged_at: null } } } },
+          { event: "labeled" },
+        ],
+      }),
+    );
+    assert.deepEqual(fetchClosed(repos).map((c) => [c.repo, c.number, c.prs, c.tier]), [[X, 2, [7, 8], "haiku"], [M, 1, undefined, "haiku"]]);
+  });
+
+  test("an issue closed the same day as the cached card reuses its PRs (no timeline read); closed again on another day is read afresh", () => {
+    const items = [closed(2, X, "2026-11-12T00:00:00Z")];
+    set(world(items)); // no timeline in the fixture: reading one fails
+    assert.deepEqual(fetchClosed(repos, [card(2, "2026-11-12", [99])]).map((c) => [c.number, c.prs]), [[2, [99]]]);
+    assert.throws(() => fetchClosed(repos, [card(2, "2026-11-01", [99])]));
+    set(world(items, { [`repos/${X}/issues/2/timeline`]: [merged(5)] }));
+    assert.deepEqual(fetchClosed(repos, [card(2, "2026-11-01", [99])]).map((c) => c.prs), [[5]]);
   });
 });

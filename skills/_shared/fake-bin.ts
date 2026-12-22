@@ -21,17 +21,30 @@
 import { appendFileSync, chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const self = fileURLToPath(import.meta.url);
 
 // A directory holding `gh`, `git` and `curl` wrappers (or just `tools`) around this file;
-// put it first on PATH.
+// put it first on PATH. Each call starts a Node process, and stripping this file's types is
+// most of that process's cost, so the wrappers run a copy stripped once, here.
+let stripped: string | undefined;
 export const fakeBin = (tools = ["gh", "git", "curl"]) => {
   const dir = mkdtempSync(join(tmpdir(), "workshop-fake-bin-"));
+  if (!stripped) {
+    const emit = process.emitWarning;
+    process.emitWarning = () => {}; // stripTypeScriptTypes is flagged experimental
+    try {
+      stripped = join(mkdtempSync(join(tmpdir(), "workshop-fake-bin-js-")), "fake-bin.mjs");
+      writeFileSync(stripped, stripTypeScriptTypes(readFileSync(self, "utf8")));
+    } finally {
+      process.emitWarning = emit;
+    }
+  }
   for (const tool of tools) {
     const file = join(dir, tool);
-    writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${self}" ${tool} "$@"\n`);
+    writeFileSync(file, `#!/bin/sh\nexec "${process.execPath}" "${stripped}" ${tool} "$@"\n`);
     chmodSync(file, 0o755);
   }
   return dir;
