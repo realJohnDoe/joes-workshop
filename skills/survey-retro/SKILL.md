@@ -40,7 +40,7 @@ trailer in its commits. It tags each PR with the signals it can read from GitHub
 
 | Signal | Read from |
 |---|---|
-| `red-ci` | a failed Actions run on the PR's head branch, started before the PR closed |
+| `red-ci` | a failed Actions run on the PR's head branch, started before the PR closed; one run tags every PR from that branch, so tally runs |
 | `not-run` | the PR body says it did not run, re-run, re-measure, verify or test something |
 | `follow-up` | another PR in the window fixes the same issue, or the title says follow-up |
 | `reverted` | a later PR titled `Revert "<this title>"` |
@@ -137,7 +137,7 @@ invisible until a session breaks it."
 Did CI fail on something a local command would have caught, or could a new check
 catch a mistake the session made? Read the repo's own gates first (see **Budget**).
 A check that exists but that sessions don't run, or that sits unwired or silently
-broken, is the finding. Rebuilding that check is not. A repo with **no guardrail at
+broken, is the finding. A repo with **no guardrail at
 all** (no CI job running its lint, typecheck or tests, and no pre-commit hook) is a
 finding on its own, with or without a session it hurt: CI that only builds is not a
 guardrail.
