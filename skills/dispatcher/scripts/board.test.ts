@@ -107,6 +107,7 @@ describe("render", () => {
   test("the status strip shows the last update and each open stage's count, in order and colour", () => {
     const strip = html.match(/<div class="status">[\s\S]*?<\/div>/)?.[0] ?? "";
     assert.match(strip, /last update <b>2026-11-17 00:00 UTC<\/b>/);
+    assert.match(strip, /<a href="https:\/\/github\.com\/realJohnDoe\/joes-workshop\/actions\/workflows\/board\.yml"[^>]*>Refresh<\/a>/);
     assert.doesNotMatch(strip, /last run|closed/i);
     const counts = [...strip.matchAll(/<span class="m-(\w+)">[^<]* <b>(\d+)<\/b>/g)].map((m) => [m[1], Number(m[2])]);
     assert.deepEqual(counts, [
