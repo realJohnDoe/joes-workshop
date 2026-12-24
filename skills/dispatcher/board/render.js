@@ -7,6 +7,8 @@ import { askCard, card, cardWith } from "./components/card.js";
 import { stageModule } from "./components/stage.js";
 
 const DAY = 864e5;
+/** The board workflow's page, where Run workflow rebuilds the board on demand (needs write access). */
+const REFRESH_URL = "https://github.com/realJohnDoe/joes-workshop/actions/workflows/board.yml";
 /** How many Closed cards show at first, and how many more each Show more press reveals. */
 export const CLOSED_PAGE = 10;
 
@@ -51,6 +53,7 @@ export const render = (board, now = new Date()) => {
   ]);
   const status = [
     `<span>last update <b>${esc(when(board.generated))}</b></span>`,
+    `<span>${link(REFRESH_URL, "Refresh")}</span>`,
     `<span>repos <b>${board.repos.length}</b></span>`,
     ...counts.filter(([, , n]) => n).map(([id, name, n]) => `<span class="m-${id}">${name} <b>${n}</b></span>`),
   ].join("");

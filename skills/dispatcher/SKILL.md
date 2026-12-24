@@ -85,7 +85,7 @@ jobs:
 
 `needs.build.result == 'skipped'` lets `closed` and `unlabeled` reach the removal; the workflow decides `none` for any other skipped event, so no download is attempted.
 
-To move the home repo, change the repo named at the top of this file, `BOARD_REPO` in `scripts/dispatch.ts`, and the board workflow's Pages site.
+To move the home repo, change the repo named at the top of this file, `BOARD_REPO` in `scripts/dispatch.ts`, `REFRESH_URL` in `board/render.js`, and the board workflow's Pages site.
 
 ## What the script decides
 
