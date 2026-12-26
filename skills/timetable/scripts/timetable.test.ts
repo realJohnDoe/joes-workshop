@@ -26,7 +26,7 @@ describe("tickOf", () => {
 describe("due", () => {
   test("Monday am: the dispatcher and dependency maintenance", () => {
     assert.deepEqual(skills("2026-11-16T05:00Z"), ["dispatcher", "dependency-maintenance"]);
-    assert.equal(due(new Date("2026-11-16T05:00Z"), false).run[1].model, "opus");
+    assert.equal(due(new Date("2026-11-16T05:00Z"), false).run[1].model, "sonnet");
   });
   test("dependency maintenance runs every other Monday, counted from EPOCH", () => {
     for (const d of ["2026-11-16", "2026-11-30", "2026-12-14"]) assert.deepEqual(skills(`${d}T05:00Z`), ["dispatcher", "dependency-maintenance"], d);

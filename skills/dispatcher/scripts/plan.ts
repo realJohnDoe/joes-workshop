@@ -139,8 +139,7 @@ export function planRepo(s: RepoSnapshot, opts: PlanOptions): RepoPlan {
       .map((n) => byNumber.get(n))
       .find((i) => i);
     const bot = pr.user.login === "dependabot[bot]";
-    // A red bump is undiagnosed and often rooted in a dependency's own change.
-    const tier = issue ? tierOf(names(issue)) : bot ? "opus" : "sonnet";
+    const tier = issue ? tierOf(names(issue)) : "sonnet";
     const finished = runs.length > 0 && runs.every((r) => r.status === "completed");
     const it = item(pr, {
       pr: pr.number,

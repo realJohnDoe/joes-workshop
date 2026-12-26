@@ -27,7 +27,7 @@ export const TABLE: readonly Entry[] = [
     days: ["mon"],
     everyWeeks: 2,
     tick: "am",
-    model: "opus",
+    model: "sonnet",
     prompt: "Run the `joes-workshop:dependency-maintenance` skill over all attached repos.",
   },
 ];

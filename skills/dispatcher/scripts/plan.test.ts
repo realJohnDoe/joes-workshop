@@ -269,6 +269,13 @@ describe("assemble", () => {
     assert.ok(!f("Bump x from 4.3.2 to 4.4.0").includes("breaking changes"));
   });
 
+  test("a Dependabot follow-up runs on sonnet, as any PR's with no tier-labelled issue", () => {
+    for (const user of [{ login: "dependabot[bot]" }, { login: "someone" }]) {
+      const p = planRepo(snap(T, { prs: [pr(8, "Bump x from 1 to 2", { user, runs: red, mergeable: true })] }), OPTS);
+      assert.equal(runOf([p], 1).sessions[0].tier, "sonnet");
+    }
+  });
+
   test("no session waits for CI or merges: the next run does both", () => {
     const am = [{ name: "automerge" }];
     const followup = runOf([planRepo(snap(M, { prs: [pr(70, "Fix", { runs: red, mergeable: true, labels: am })] }), OPTS)], 1).sessions[0];

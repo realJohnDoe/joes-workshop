@@ -11,10 +11,10 @@ When you ask the maintainer to do something by hand, in an issue, PR, notificati
 
 ## Filing an issue
 
-1. **Tier.** Exactly one tier label: the cheapest model that can do the work well, as the issue is written (see **Choosing a tier**). When in doubt, `sonnet`; `opus` only when you can name the judgement call the issue leaves open or the way a wrong change would fail silently. An `opus` session costs several times a `sonnet` one.
+1. **Tier.** Exactly one tier label: the cheapest model that can do the work well, as the issue is written (see **Choosing a tier**). When in doubt, `sonnet`; `opus` only when you can name the judgement call the issue leaves open or the way a wrong change would fail silently. An `opus` session costs about twice a `sonnet` one per token, and its PR waits for the maintainer's review.
    - `haiku`: well-specified, mechanical work with a clear done-state: a config change, deleting code, a simple chore.
-   - `sonnet`: well-scoped work that follows settled decisions.
-   - `opus`: work that needs design, judgement or reasoning across modules.
+   - `sonnet`: the default. Work whose approach is settled or can be worked out from the code, including changes across several modules, refactors and bugs with a reproduction.
+   - `opus`: work where the issue leaves a design choice open that the code doesn't settle, or where a wrong change would pass CI and go unnoticed. Size or the number of files is not a reason.
 
    Work only a person can do (accounts, secrets, taste) gets no tier: say what is needed in a decision section (step 2). The tier names the model only; a plan (step 3) or a pending decision never moves it.
 2. **Decision.** When the maintainer must decide or do something before an agent can work, add this section, keeping the tier the work needs once it is decided:
