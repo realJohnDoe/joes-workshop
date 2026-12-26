@@ -257,8 +257,6 @@ describe("assemble", () => {
     const [, followup, dispatch] = sessions;
     assert.ok(followup.prompt.includes("- CI failing: build: https://ci/1"));
     assert.ok(dispatch.prompt.includes("Label the PR `automerge`"));
-    assert.ok(dispatch.prompt.includes("land it yourself rather than leaving it for the next run"));
-    assert.ok(dispatch.prompt.includes("gh pr checks <pr> --repo"));
     assert.ok(dispatch.prompt.includes("`Fixes #4`, or `Refs #4` when"));
     assert.ok(dispatch.prompt.includes("If you can't open a PR"));
   });
@@ -271,20 +269,13 @@ describe("assemble", () => {
     assert.ok(!f("Bump x from 4.3.2 to 4.4.0").includes("breaking changes"));
   });
 
-  test("a session lands an automerge PR itself in a bounded loop on CI and conflicts; a hold or a major bump doesn't", () => {
-    const f = (extra: Any, title = "Fix") =>
-      runOf([planRepo(snap(M, { prs: [pr(70, title, { runs: green, ...extra })] }), OPTS)], 1).sessions[0].prompt;
+  test("no session waits for CI or merges: the next run does both", () => {
     const am = [{ name: "automerge" }];
-    for (const extra of [{ mergeable: false }, { runs: red, mergeable: true }, { runs: red, mergeable: false }]) {
-      const p = f({ labels: am, ...extra });
-      assert.ok(p.includes("land it yourself"));
-      assert.ok(p.includes("Loop at most 3 rounds"));
-      assert.ok(p.includes("if a check fails, reproduce it"));
-      assert.ok(p.includes("if the PR conflicts with"));
-      assert.ok(!f({ labels: [], ...extra }).includes("land it yourself"));
+    const followup = runOf([planRepo(snap(M, { prs: [pr(70, "Fix", { runs: red, mergeable: true, labels: am })] }), OPTS)], 1).sessions[0];
+    for (const { prompt } of [...runOf(plans(), 3).sessions, followup]) {
+      assert.ok(prompt.includes("don't wait for CI and don't merge"), prompt);
+      assert.doesNotMatch(prompt, /--watch|merge -f sha/);
     }
-    const major = runOf([planRepo(snap(T, { prs: [pr(8, "Bump x from 1.0.0 to 2.0.0", { user: { login: "dependabot[bot]" }, labels: am, runs: red, mergeable: true })] }), OPTS)], 1).sessions[0].prompt;
-    assert.ok(!major.includes("land it yourself"));
   });
 
   test("without a session cap it starts nothing, lists nothing as not started, and queues every dispatch", () => {

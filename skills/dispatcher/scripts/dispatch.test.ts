@@ -283,7 +283,7 @@ describe("dispatch finish", () => {
   const stale = issue(95, `Workshop can't push to ${T}`, [], { body: `<!-- workshop-cant-push: ${T} -->\nold` });
   const fixture = world({ homeIssues: [stale], extra: waiting });
   const P = run("dispatch.ts", ["finish"], fixture, { apply: true });
-  const DRY = run("dispatch.ts", ["finish", "--dry-run"], fixture);
+  const DRY = run("dispatch.ts", ["finish", "--dry-run", "--cost", "13.19"], fixture);
   const DRAIN = run("dispatch.ts", ["finish", "--no-run-marker"], world({ homeIssues: [stale], extra: waiting }), { apply: true });
   const d = (r: Any, path: string) => r.writes.filter((w: Any) => w.path === `repos/${HOME}/issues/${path}`);
 
@@ -324,7 +324,7 @@ describe("dispatch finish", () => {
     assert.equal(dry.status, 0, dry.stderr);
     assert.equal(dry.plan.applied, false);
     assert.deepEqual(dry.plan.waitingLabel, res.plan.waitingLabel);
-    assert.deepEqual(dry.plan.boardInputs, res.plan.boardInputs);
+    assert.deepEqual(dry.plan.boardInputs, { ...res.plan.boardInputs, cost: "13.19" });
     assert.equal(dry.plan.boardRefresh, undefined);
   });
 
@@ -350,16 +350,17 @@ describe("dispatch board, the board workflow's build", () => {
     [`repos/${HOME}/issues`]: [issue(50, "Pause workshop", [])],
     [`search/issues?q=repo:${HOME} repo:${M} repo:${T} is:issue is:closed reason:completed`]: { items: [] },
     [`repos/${HOME}/pages`]: { html_url: PAGES },
-    [`${PAGES}board.json`]: { repos: [HOME, M, T], lastRun: "2026-11-12T20:00:00.000Z", stages: {} },
+    [`${PAGES}board.json`]: { repos: [HOME, M, T], lastRun: "2026-11-12T20:00:00.000Z", costs: [{ at: "2026-11-12T20:00:00.000Z", usd: 4 }], stages: {} },
   };
   const P = run("dispatch.ts", ["board"], fixture, { apply: true, missing: [M, T], noPush: [HOME] });
-  const INPUTS = run("dispatch.ts", ["board", "--repos-covered", `${M} ${T}`, "--last-run", "2026-11-13T17:00:00.000Z"], fixture, { missing: [M, T] });
+  const INPUTS = run("dispatch.ts", ["board", "--repos-covered", `${M} ${T}`, "--last-run", "2026-11-13T17:00:00.000Z", "--cost", "13.19"], fixture, { missing: [M, T] });
 
   test("with no inputs, covers the repos and shows the run the live board has, not the clones, and shows the pause", async () => {
     const res = await P;
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(res.plan.repos, [HOME, M, T]);
     assert.equal(res.plan.board.lastRun, "2026-11-12T20:00:00.000Z");
+    assert.deepEqual(res.plan.board.costs, [{ at: "2026-11-12T20:00:00.000Z", usd: 4 }]);
     assert.equal(res.plan.board.state, "paused");
     assert.deepEqual(res.plan.board.paused, { since: "2026-11-13", snapshot: "https://github.com/x/issues/50#c1" });
   });
@@ -369,6 +370,7 @@ describe("dispatch board, the board workflow's build", () => {
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(r.plan.repos, [M, T]);
     assert.equal(r.plan.board.lastRun, "2026-11-13T17:00:00.000Z");
+    assert.deepEqual(r.plan.board.costs, [{ at: "2026-11-12T20:00:00.000Z", usd: 4 }, { at: "2026-11-13T17:00:00.000Z", usd: 13.19 }]);
     // Closed: newest first, with their merged PRs
     assert.deepEqual(r.plan.board.stages.closed.map((c: Any) => [c.repo, c.number, c.prs]), [[T, 2, [7, 8]], [M, 1, undefined]]);
   });
@@ -386,6 +388,12 @@ describe("dispatch board, the board workflow's build", () => {
     assert.equal(fresh.status, 1);
     assert.match(fresh.stderr, /live board not read: .*fake gh: no fixture/s);
     assert.match(fresh.stderr, /no covered repos: pass --repos-covered, or run the dispatcher once first/);
+  });
+
+  test("a cost that isn't an amount stops it", async () => {
+    const bad = await run("dispatch.ts", ["finish", "--cost", "$13"], world());
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /--cost is not an amount in USD: \$13/);
   });
 
   test("an input that isn't a repo stops it", async () => {
