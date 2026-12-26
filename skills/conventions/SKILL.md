@@ -11,7 +11,7 @@ When you ask the maintainer to do something by hand, in an issue, PR, notificati
 
 ## Filing an issue
 
-1. **Tier.** Exactly one tier label: the cheapest model that can do the work well, as the issue is written (see **Choosing a tier**). When in doubt, `opus`.
+1. **Tier.** Exactly one tier label: the cheapest model that can do the work well, as the issue is written (see **Choosing a tier**). When in doubt, `sonnet`; `opus` only when you can name the judgement call the issue leaves open or the way a wrong change would fail silently. An `opus` session costs several times a `sonnet` one.
    - `haiku`: well-specified, mechanical work with a clear done-state: a config change, deleting code, a simple chore.
    - `sonnet`: well-scoped work that follows settled decisions.
    - `opus`: work that needs design, judgement or reasoning across modules.
@@ -38,7 +38,8 @@ When you ask the maintainer to do something by hand, in an issue, PR, notificati
    ```
 
    `<blocker-db-id>` is the blocker's numeric database id (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, or the `id` MCP `issue_write` returns), not its `#number`; the blocker may be in another repo. Use `gh api` because the GitHub MCP tools have no dependency tool, and it works where GraphQL is blocked. Check the edge with `gh api repos/<owner>/<repo>/issues/<blocked>/dependencies/blocked_by --jq '.[].html_url'`. Only where `gh api` can't reach GitHub at all, put a `Blocked by: #n` line (`owner/repo#n` across repos) at the top of the body. To make an issue part of a larger one, make it a sub-issue: MCP `issue_write` with `parent_issue_number`, or `sub_issue_write` afterwards.
-6. **Approval.** `ready-for-agent` is the maintainer's go-ahead and nothing is dispatched without it, so the issue waits under the board's **Waiting for human** until they add it. Agents never add it.
+6. **Approval.** `ready-for-agent` is the maintainer's go-ahead and nothing is dispatched without it, so the issue waits under the board's **Waiting for human** until they add it. Agents never add it on their own. When you have filed issues, end with a link to each and to the repo's issue list, where the maintainer can add the label themselves: a reply in a long session bills its whole context again, just to set a label.
+7. **How many.** A critique, review or planning session files at most the 5 issues that matter most, and lists the rest in one line each in its reply, to file if the maintainer asks. Each issue is a paid session later. Surveys keep their own cap, the dependency maintenance pass files one per decision, and the sub-issues of a `plan` issue aren't capped.
 
 ## Choosing a tier
 
@@ -69,7 +70,7 @@ When a task leaves pushed commits on a branch with no open PR, open one, even if
   6. **Otherwise drop it.** A check that isn't worth the maintainer's time is not worth a sentence either.
 
   So a description never says a check was "not run", "not verified", "not tested" or "run in CI", in any wording. Steps you skip that aren't checks (no trace maps, say) can be mentioned in plain words. The dispatcher still holds an `automerge` PR whose description has a line starting `Not run:` (`NOT_RUN` in `skills/_shared/markers.ts`) and shows that line to the maintainer, but the ladder above leaves you no reason to write one.
-- **`automerge`.** Label a PR for a `haiku` or `sonnet` issue `automerge`: once CI is green and nobody has left review feedback it is merged: by you, when the dispatcher started your session (its prompt says how: fix red CI and conflicts for up to 3 rounds, then merge), else by the dispatcher's next run. An `opus` PR goes unlabelled and waits for review, as does any PR whose issue gained a `## Decision needed` section under step 5 of **Acceptance check**.
+- **`automerge`.** Label a PR for a `haiku` or `sonnet` issue `automerge`: once CI is green and nobody has left review feedback it is merged by the dispatcher's next run, which also follows up on red CI and conflicts. Don't wait for CI yourself. An `opus` PR goes unlabelled and waits for review, as does any PR whose issue gained a `## Decision needed` section under step 5 of **Acceptance check**.
 - **Later changes.** Push to the same PR only while it is open: check its state right before pushing. If it was merged or closed, start a new branch from the latest default branch and open a new PR. When an open PR's purpose changes, refresh its description, trace maps and screenshots.
 
 ## Labels

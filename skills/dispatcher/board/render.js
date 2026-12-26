@@ -51,10 +51,17 @@ export const render = (board, now = new Date()) => {
     ["queue", "queue", s.queue.length],
     ["behind", "behind another issue", behind.length],
   ]);
+  // What the runs cost: list-price estimates, so read them against each other.
+  const costs = board.costs ?? [];
+  const usd = (/** @type {number} */ n) => `$${n.toFixed(2)}`;
+  const week = costs.filter((c) => now.getTime() - Date.parse(c.at) < 7 * DAY).reduce((sum, c) => sum + c.usd, 0);
   const status = [
     `<span>last update <b>${esc(when(board.generated))}</b></span>`,
     `<span>${link(REFRESH_URL, "Refresh")}</span>`,
     `<span>repos <b>${board.repos.length}</b></span>`,
+    ...(costs.length
+      ? [`<span>last recorded run <b>${usd(costs[costs.length - 1].usd)}</b></span>`, `<span>runs, 7 days <b>${usd(week)}</b></span>`]
+      : []),
     ...counts.filter(([, , n]) => n).map(([id, name, n]) => `<span class="m-${id}">${name} <b>${n}</b></span>`),
   ].join("");
 

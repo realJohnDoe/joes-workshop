@@ -46,7 +46,7 @@ export type Followup = Candidate & {
   pr: number;
   issue: number | undefined;
   branch: string;
-  brief: { url: string; base: string; conflict: boolean; noCi: boolean; failing: string[]; feedback: string[]; bot: boolean; major: boolean; mergeAfter: boolean };
+  brief: { url: string; base: string; conflict: boolean; noCi: boolean; failing: string[]; feedback: string[]; bot: boolean; major: boolean };
 };
 export type Dispatch = Candidate & { kind: "dispatch"; issue: number; brief: { url: string; base: string; refs: boolean } };
 export type Session = (Followup | Dispatch) & { prompt: string };
@@ -216,8 +216,6 @@ export function planRepo(s: RepoSnapshot, opts: PlanOptions): RepoPlan {
             feedback: v.feedback.map((c) => c.html_url),
             bot,
             major: bot && isMajorBump(pr.title),
-            // The session lands an `automerge` PR itself, looping on CI and conflicts; a major bump waits for review.
-            mergeAfter: names(pr).includes(AUTOMERGE) && !(bot && isMajorBump(pr.title)),
           },
         });
         break;
@@ -401,12 +399,7 @@ export function prompt(c: Followup | Dispatch): string {
               `Your push makes the repo's Dependabot workflow remove \`automerge\` (the \`hold-for-review\` job). Once that run has finished (\`gh run list --workflow dependabot-automerge.yml --branch ${c.branch}\`), put the label back with \`gh pr edit ${c.pr} --repo ${repo} --add-label automerge\`, so the dispatcher merges the PR when it is green. Leave it off if you changed anything beyond what the failing check or conflict needed, and say so in a PR comment.`,
             ]
           : []),
-      ...(b.mergeAfter
-        ? [
-            `This PR is labelled \`${AUTOMERGE}\`, so land it yourself rather than leaving it for the next run, if it still has the label (put it back first, as above, if your push removed it). ${mergeSteps(repo, String(c.pr), "your pushed commit", b.base)}`,
-          ]
-        : []),
-      `Do not subscribe to PR activity: the dispatcher checks this PR again on its next run.`,
+      `${STOP_AT_PUSH} Do not subscribe to PR activity: the dispatcher checks this PR again on its next run.`,
       end,
     ].join("\n");
   }
@@ -420,19 +413,15 @@ export function prompt(c: Followup | Dispatch): string {
     `If you can't open a PR (the issue is obsolete, blocked, or only partly doable), comment on the issue with what you found, what is left and, for an obsolete issue, the evidence. Don't close the issue or add \`ready-for-agent\`.`,
     c.tier === "opus"
       ? `Don't label the PR \`${AUTOMERGE}\`: it waits for the maintainer's review.`
-      : `Label the PR \`${AUTOMERGE}\` unless the \`conventions\` skill says to leave it off (a \`## Decision needed\` section). Then land it yourself rather than leaving it for the next run, if it still has the label: ${mergeSteps(repo, "<pr>", "the head commit you pushed", base)}`,
-    `Do not subscribe to PR activity: the dispatcher follows up on red CI and review comments.`,
+      : `Label the PR \`${AUTOMERGE}\` unless the \`conventions\` skill says to leave it off (a \`## Decision needed\` section).`,
+    `${STOP_AT_PUSH} Do not subscribe to PR activity: the dispatcher's next run merges a green \`${AUTOMERGE}\` PR and follows up on red CI, conflicts and review comments.`,
     end,
   ].join("\n");
 }
 
-// How a session lands an `automerge` PR itself: a bounded loop that fixes red CI and conflicts,
-// then merges with the guards the dispatcher's own merge has (`prVerdict` in decide.ts). When it
-// gives up it leaves the PR, and the next run decides.
-const LAND_ROUNDS = 3;
-function mergeSteps(repo: string, pr: string, head: string, base: string) {
-  return `Loop at most ${LAND_ROUNDS} rounds: wait for CI on ${head} (\`gh pr checks ${pr} --repo ${repo} --watch\`); if a check fails, reproduce it, fix only that, run the checks ${repo}'s CLAUDE.md asks for and push; if the PR conflicts with \`${base}\`, merge \`${base}\` into the branch, resolve and push; then go round again on the new head. Never merge unless every check passes (if none appears after a push that should start CI, don't merge). Once green, check the PR is not draft or conflicting and has no unanswered review feedback, that its description has no line starting \`Not run:\` (Dependabot's excepted), and that on a \`claude/issue-N\` branch it says \`Fixes #N\` or \`Refs #N\`. Then merge pinned to the head you checked: \`gh api -X PUT repos/${repo}/pulls/${pr}/merge -f sha=<head sha> -f merge_method=merge\`. If it is still red or conflicting after ${LAND_ROUNDS} rounds, or a guard fails or GitHub refuses, don't merge and don't loop further: comment on the PR with what you tried and saw, and the dispatcher takes it from there on its next run.`;
-}
+// Why a session never waits for CI: an idle subagent's prompt cache expires, and its whole
+// context is billed again when it wakes. The next run's script merges for free.
+const STOP_AT_PUSH = "Stop once you have pushed and the PR is up to date: don't wait for CI and don't merge.";
 
 // The lines that put a session in its own worktree of its repo's clone.
 function setup(path: string, wt: string, commands: string[]) {

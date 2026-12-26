@@ -7,14 +7,14 @@
 //     Only `board` fills the board's Closed stage; the other commands leave it empty.
 //   apply [--followups-only]  creates the labels a repo is missing, merges the automerge PRs,
 //     reads again each repo where something merged, and claims the sessions it starts.
-//   finish [--no-run-marker] [--dry-run]  the last step of a run, once the sessions have
+//   finish [--no-run-marker] [--dry-run] [--cost USD]  the last step of a run, once the sessions have
 //     finished: starts nothing and merges nothing; opens and closes the can't-push issues (not
 //     with --no-run-marker, drain's last step), puts
 //     `waiting-for-human` on exactly the board's Waiting for human cards and starts the
 //     board workflow with this run's time and repos as its inputs (none with
-//     --no-run-marker, so the board keeps the last normal run's). --dry-run prints the
-//     same and writes nothing.
-//   board [--last-run ISO] [--repos-covered "o/a o/b"]  prints the board for its workflow
+//     --no-run-marker, so the board keeps the last normal run's). --cost is what the run
+//     cost so far, for the board. --dry-run prints the same and writes nothing.
+//   board [--last-run ISO] [--repos-covered "o/a o/b"] [--cost USD]  prints the board for its workflow
 //     (.github/workflows/board.yml), which deploys it to Pages: it covers the repos the
 //     last run covered and shows when it ran, from the flags (the workflow's inputs) or
 //     else from the live board.json. It needs no clones, builds no prompts, writes nothing
@@ -25,7 +25,7 @@ import { arg, flag, main, run as sh } from "../../_shared/cli.ts";
 import type { Repo } from "../../_shared/repos.ts";
 import { AUTOMERGE, DISPATCH, FOLLOWUP, linkedIssues, mergeRefusedBody, refusalText } from "./decide.ts";
 import { FOOTER, homeArg, loadConfig, readPause, REPO_NAME, unpushable } from "./lib.ts";
-import { type Board, type LabelSync, WAITING_LABEL, buildBoard, labelSync } from "./board.ts";
+import { type Board, type LabelSync, WAITING_LABEL, addCost, buildBoard, labelSync } from "./board.ts";
 import { cantPushWrites, readCantPush, writeCantPush } from "./cantPush.ts";
 import { assemble, LABELS, type Merge, planRepo, type RepoPlan, type Session } from "./plan.ts";
 import { fetchClosed, fetchRepo, mergedSince, sleep } from "./snapshot.ts";
@@ -34,10 +34,10 @@ import { fetchClosed, fetchRepo, mergedSince, sleep } from "./snapshot.ts";
 const COMMANDS: Record<string, string[]> = {
   plan: ["--followups-only"],
   apply: ["--followups-only"],
-  finish: ["--no-run-marker", "--dry-run"],
-  board: ["--last-run", "--repos-covered"],
+  finish: ["--no-run-marker", "--dry-run", "--cost"],
+  board: ["--last-run", "--repos-covered", "--cost"],
 };
-const FLAGS = ["--followups-only", "--no-run-marker", "--dry-run", "--last-run", "--repos-covered"];
+const FLAGS = ["--followups-only", "--no-run-marker", "--dry-run", "--last-run", "--repos-covered", "--cost"];
 const BOARD_REPO = "realJohnDoe/joes-workshop";
 const BOARD_WORKFLOW = "board.yml"; // builds the board and deploys it to Pages
 const MAX_SESSIONS = Number(arg("--max-sessions", 4)); // across all repos
@@ -55,6 +55,9 @@ main(() => {
   const finish = cmd === "finish";
   const dry = cmd === "plan" || board || flag("--dry-run");
   const noRunMarker = flag("--no-run-marker");
+
+  const cost = arg("--cost") || undefined;
+  if (cost !== undefined && !/^\d+(\.\d+)?$/.test(cost)) throw new Error(`--cost is not an amount in USD: ${cost}`);
 
   const HOME = homeArg();
   // Attached clones are read before any GitHub call, so a run started from the wrong
@@ -90,6 +93,7 @@ main(() => {
     generated: NOW,
     repos: repos.map((r) => r.repo),
     ...(last?.lastRun && { lastRun: last.lastRun }),
+    ...(board && { costs: addCost(live().costs, cost && last?.lastRun ? { at: last.lastRun, usd: Number(cost) } : undefined) }),
     // Only the deployed board shows Closed, and it costs a timeline read per closed issue.
     closed: board ? fetchClosed(repos, live().stages?.closed) : [],
   });
@@ -128,7 +132,7 @@ main(() => {
       ).filter((s) => !noPush.has(s.repo))
     : [];
   // What the board workflow is started with: none on drain's last step.
-  const boardInputs = last && { last_run: last.lastRun!, repos: last.repos.join(" ") };
+  const boardInputs = last && { last_run: last.lastRun!, repos: last.repos.join(" "), ...(cost && { cost }) };
 
   let refresh: { triggered: boolean; why?: string } | undefined;
   if (cmd === "apply") claim(run.sessions);
@@ -288,7 +292,7 @@ function liveBoard(HOME: string): Partial<Board> {
 // Starts the board workflow on main, so the board shows this run's writes now rather
 // than at its next scheduled refresh. A refusal is reported, not fatal: the schedule
 // catches up.
-function triggerBoard(inputs?: { last_run: string; repos: string }): { triggered: boolean; why?: string } {
+function triggerBoard(inputs?: { last_run: string; repos: string; cost?: string }): { triggered: boolean; why?: string } {
   try {
     post(`repos/${BOARD_REPO}/actions/workflows/${BOARD_WORKFLOW}/dispatches`, { ref: "main", ...(inputs && { inputs }) });
     return { triggered: true };
