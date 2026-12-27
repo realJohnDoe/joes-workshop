@@ -77,7 +77,7 @@ jobs:
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Restore the throughput report and its clones
         id: cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: .throughput
           key: throughput-${{ steps.day.outputs.day }}-${{ hashFiles('tools/throughput/**') }}
@@ -96,7 +96,7 @@ jobs:
             --cache .throughput/clones --out .throughput/throughput.html
       # Saved only when the build worked, so a failed one is tried again next run.
       - if: steps.throughput.outcome == 'success'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: .throughput
           key: ${{ steps.cache.outputs.cache-primary-key }}
