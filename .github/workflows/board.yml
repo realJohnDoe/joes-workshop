@@ -7,6 +7,9 @@
 # lives only in the Timetable routine.
 # See skills/dispatcher/SKILL.md, "Developing".
 #
+# The site also holds throughput.html (tools/throughput). It takes minutes to build, so
+# the day's first run builds it and the others reuse it from the Actions cache.
+#
 # Runs every half hour, which picks up changes in every workshop repo; on this repo's
 # issue and PR changes and finished test runs, which show at once; when main changes the
 # page or the scripts; when the dispatcher's last step starts it; and by hand
@@ -30,6 +33,7 @@ on:
     paths:
       - skills/dispatcher/**
       - skills/_shared/**
+      - tools/throughput/**
       - .github/workflows/board.yml
   workflow_dispatch:
     inputs:
@@ -67,6 +71,37 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      # Each deploy replaces the whole site, so every run needs the report, fresh or not.
+      - name: Date the throughput report
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the throughput report and its clones
+        id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .throughput
+          key: throughput-${{ steps.day.outputs.day }}-${{ hashFiles('tools/throughput/**') }}
+          restore-keys: throughput-
+      # A failure leaves the last report in place and the board still deploys.
+      - name: Build the throughput report
+        id: throughput
+        if: steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.repository_owner }}
+        run: |
+          mkdir -p .throughput
+          node tools/throughput/throughput.ts --author "$AUTHOR" --public --back ./ \
+            --cache .throughput/clones --out .throughput/throughput.html
+      # Saved only when the build worked, so a failed one is tried again next run.
+      - if: steps.throughput.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .throughput
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - if: steps.throughput.outcome == 'failure'
+        run: echo "::warning::The throughput report was not rebuilt; see the step above."
       - name: Build the board
         id: board
         env:
@@ -74,6 +109,7 @@ jobs:
           LAST_RUN: ${{ inputs.last_run }}
           REPOS: ${{ inputs.repos }}
           COST: ${{ inputs.cost }}
+          REBUILT: ${{ steps.throughput.outcome == 'success' }}
         run: |
           args=()
           if [ -n "$LAST_RUN" ]; then args+=(--last-run "$LAST_RUN"); fi
@@ -83,10 +119,12 @@ jobs:
           mkdir _site
           cp -r skills/dispatcher/board/. _site/
           jq .board plan.json > _site/board.json
-          # Skip the deploy when only the build time changed, unless the page changed or
-          # someone asked for it. A live board that can't be read counts as changed.
+          if [ -f .throughput/throughput.html ]; then cp .throughput/throughput.html _site/; fi
+          # Skip the deploy when only the build time changed, unless the page or the
+          # throughput report changed or someone asked for it. A live board that can't be read counts as changed.
           live=$(curl -fsS "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)board.json" || echo '{}')
           if [ "$GITHUB_EVENT_NAME" != push ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] &&
+            [ "$REBUILT" != true ] &&
             [ "$(jq -S 'del(.generated)' <<<"$live")" = "$(jq -S 'del(.generated)' _site/board.json)" ]; then
             echo "Board unchanged; not deploying." >> "$GITHUB_STEP_SUMMARY"
             echo deploy=false >> "$GITHUB_OUTPUT"

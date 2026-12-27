@@ -31,7 +31,7 @@ A skill holds only what's true for every repo. Each repo's own rules (pins and w
 
 Scripts that aren't part of the workshop and don't ship with the plugin.
 
-- [`tools/throughput`](tools/throughput/README.md): an HTML report of your merged PRs and the lines they added per week, stacked by repo.
+- [`tools/throughput`](tools/throughput/README.md): an HTML report of your merged PRs and the lines they added per week, stacked by repo. The board workflow also publishes it, for public repos, [next to the board](https://realjohndoe.github.io/joes-workshop/throughput.html).
 
 ## Developing
 

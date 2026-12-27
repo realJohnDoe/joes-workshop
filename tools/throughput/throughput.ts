@@ -3,11 +3,12 @@
 // stacked by repo, as one HTML page. See README.md.
 // Usage: node throughput.ts [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--out FILE]
 //          [--top N] [--exclude owner/repo#N,...] [--cache DIR]
+//          [--author LOGIN] [--public] [--back URL]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { arg, main, run } from "../../skills/_shared/cli.ts";
+import { arg, flag, main, run } from "../../skills/_shared/cli.ts";
 import { api } from "../../skills/_shared/github.ts";
 import { build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
 
@@ -20,15 +21,15 @@ type Item = { number: number; title: string; repository_url: string; pull_reques
 
 // Every PR you authored that merged in [from, to]. A range with more than 1,000 results
 // is split, because search returns no more than that per query.
-const search = (from: string, to: string): Pr[] => {
-  const q = encodeURIComponent(`is:pr author:@me is:merged merged:${from}..${to}`);
+const search = (from: string, to: string, who: string): Pr[] => {
+  const q = encodeURIComponent(`is:pr ${who} is:merged merged:${from}..${to}`);
   const out: Pr[] = [];
   for (let page = 1; ; page++) {
     sleep(SEARCH_PAUSE_MS);
     const res = api<{ total_count: number; items: Item[] }>(`search/issues?q=${q}&per_page=100&page=${page}`);
     if (page === 1 && res.total_count > 1000) {
       if (from === to) throw new Error(`More than 1,000 PRs merged on ${from}: search can't list them all.`);
-      return halve([from, to]).flatMap(([a, b]) => search(a, b));
+      return halve([from, to]).flatMap(([a, b]) => search(a, b, who));
     }
     for (const it of res.items)
       out.push({
@@ -61,9 +62,9 @@ const repoLines = (repo: string, since: string, cache: string): Map<number, Line
 
 main(() => {
   const until = arg("--until") ?? isoDay(Date.now());
-  const back = new Date(until + "T00:00:00Z");
-  back.setUTCMonth(back.getUTCMonth() - 6);
-  const since = arg("--since") ?? isoDay(back.getTime());
+  const start = new Date(until + "T00:00:00Z");
+  start.setUTCMonth(start.getUTCMonth() - 6);
+  const since = arg("--since") ?? isoDay(start.getTime());
   const top = Number(arg("--top", 7));
   const out = resolve(arg("--out", "throughput.html"));
   const cache = resolve(arg("--cache") ?? join(tmpdir(), "throughput-cache"));
@@ -76,9 +77,14 @@ main(() => {
     excludes.includes(`${pr.repo}#${pr.number}`.toLowerCase()) ||
     excludes.includes(`${pr.repo.split("/")[1]}#${pr.number}`.toLowerCase());
 
+  // Who to report on. `@me` is whoever `gh` is signed in as, which in a workflow is its bot.
+  const publicOnly = flag("--public");
+  const who = `author:${arg("--author", "@me")}${publicOnly ? " is:public" : ""}`;
+  const back = arg("--back");
+
   const seen = new Set<string>();
   const prs = months(since, until)
-    .flatMap(([a, b]) => search(a, b))
+    .flatMap(([a, b]) => search(a, b, who))
     .filter((pr) => !seen.has(`${pr.repo}#${pr.number}`) && seen.add(`${pr.repo}#${pr.number}`));
   const lines = new Map<string, Map<number, Lines>>();
   for (const repo of new Set(prs.map((p) => p.repo))) {
@@ -100,7 +106,8 @@ main(() => {
 
   const page = readFileSync(join(here, "report.html"), "utf8").replace(
     "__DATA__",
-    () => JSON.stringify({ ...report, generated: isoDay(Date.now()) }),
+    () => // `<` is escaped so a PR title can't close the page's script element.
+      JSON.stringify({ ...report, generated: isoDay(Date.now()), public: publicOnly, back }).replaceAll("<", "\\u003c"),
   );
   writeFileSync(out, page);
   console.log(JSON.stringify({ out, ...report.totals, missing: report.missing, excluded: report.excluded }, null, 2));
