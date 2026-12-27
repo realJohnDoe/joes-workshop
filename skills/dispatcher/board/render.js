@@ -58,6 +58,8 @@ export const render = (board, now = new Date()) => {
   const status = [
     `<span>last update <b>${esc(when(board.generated))}</b></span>`,
     `<span>${link(REFRESH_URL, "Refresh")}</span>`,
+    // The board workflow builds this page next to the board (tools/throughput).
+    `<span><a href="throughput.html">Throughput</a></span>`,
     `<span>repos <b>${board.repos.length}</b></span>`,
     ...(costs.length
       ? [`<span>last recorded run <b>${usd(costs[costs.length - 1].usd)}</b></span>`, `<span>runs, 7 days <b>${usd(week)}</b></span>`]

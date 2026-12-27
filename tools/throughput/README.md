@@ -10,6 +10,9 @@ node tools/throughput/throughput.ts --out throughput.html
 |---|---|---|
 | `--since`, `--until` | six months back, today | the window, `YYYY-MM-DD`, both inclusive |
 | `--out` | `throughput.html` | where the page goes |
+| `--author` | `@me` | whose PRs |
+| `--public` | off | only PRs in public repos |
+| `--back` | none | where the page's "Workshop board" link goes; with it the page is always dark |
 | `--top` | `7` | repos with their own color |
 | `--exclude` | none | `owner/repo#N` or `repo#N`, comma-separated: more PRs to leave out of the lines chart for this run, on top of `exclude.txt` |
 | `--cache` | `<tmp>/throughput-cache` | the partial clones, reused on later runs |
@@ -22,9 +25,13 @@ Check the lines chart before sharing it: one huge bar usually means a bulk PR (v
 
 ## Where the numbers come from
 
-- **PRs:** GitHub search, `is:pr author:@me is:merged`, one query per month. Search returns at most 1,000 results per query, so a busier month is split in half until each part fits. Search allows 30 requests a minute, so the script paces itself.
+- **PRs:** GitHub search, `is:pr author:@me is:merged` (see `--author` and `--public`), one query per month. Search returns at most 1,000 results per query, so a busier month is split in half until each part fits. Search allows 30 requests a minute, so the script paces itself.
 - **Lines:** search doesn't return line counts, and asking the pulls API for each PR needs access to every repo, so the script reads git history instead. It fetches each repo's default branch back to the window's start into a partial bare clone (commits and trees, no file contents up front), then takes each PR's squash commit (`... (#N)`) or merge commit (`Merge pull request #N`) and counts its insertions against the first parent. For squash merges this matches GitHub's "additions".
 - **Missing lines:** a PR merged into another branch has no such commit on the default branch, and a repo `git` can't fetch has none at all. Those PRs still count in the PR chart (but not the size histogram, which also leaves out excluded PRs), and the page says how many there are per repo.
+
+## On the workshop board
+
+[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the board's status strip. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache.
 
 ## Developing
 

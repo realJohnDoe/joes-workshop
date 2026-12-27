@@ -1,3 +1,6 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Code Throughput</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -19,6 +22,7 @@
 body{background:var(--page);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55}
 main{max-width:980px;margin:0 auto;padding-block:40px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
 header{display:flex;flex-direction:column;gap:8px}
+#back{align-self:flex-start;color:var(--ink-2);font-size:13px}
 .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
 h1{font-size:30px;line-height:1.15;margin:0;font-weight:650;text-wrap:balance}
 h2{font-size:18px;margin:0;font-weight:620;text-wrap:balance}
@@ -56,9 +60,10 @@ footer p{font-size:12px;color:var(--muted)}
 
 <main>
 <header>
+  <a id="back" hidden>← Workshop board</a>
   <span class="eyebrow" id="eyebrow">Merged pull requests · weekly</span>
   <h1 id="headline">Code throughput</h1>
-  <p>Every pull request you authored that was merged in the window, grouped by the week (Monday to Sunday) it merged in and stacked by repository.<span id="otherNote"></span></p>
+  <p><span id="scope">Every pull request you authored that was merged in the window,</span> grouped by the week (Monday to Sunday) it merged in and stacked by repository.<span id="otherNote"></span></p>
 </header>
 
 <div class="tiles" id="tiles"></div>
@@ -86,7 +91,7 @@ footer p{font-size:12px;color:var(--muted)}
   <details><summary>Show as table</summary><div class="tablewrap" id="t-size"></div></details>
 </section>
 
-<footer><p>Source: GitHub search (<code>is:pr author:@me is:merged</code>) for PR counts. Lines added come from the insertions in each PR’s merge or squash commit on the default branch, which matches GitHub’s “additions” for squash merges. PRs without a matching commit count in the PR chart only. Generated <span id="generated"></span>.</p></footer>
+<footer><p>Source: GitHub search (<code>is:pr author:… is:merged</code>) for PR counts. Lines added come from the insertions in each PR’s merge or squash commit on the default branch, which matches GitHub’s “additions” for squash merges. PRs without a matching commit count in the PR chart only. Generated <span id="generated"></span>.</p></footer>
 </main>
 
 <script>
@@ -102,6 +107,12 @@ const fmtLong = iso => `${fmtD(iso)} ${iso.slice(0,4)}`;
 const list = a => a.length < 2 ? a.join('') : a.slice(0,-1).join(', ') + ' and ' + a.at(-1);
 document.getElementById('eyebrow').textContent = `Merged pull requests · ${fmtLong(D.since)} – ${fmtLong(D.until)} · weekly`;
 document.getElementById('generated').textContent = fmtLong(D.generated);
+if (D.public) document.getElementById('scope').textContent = 'Every pull request merged in the window in a public repository,';
+if (D.back) {
+  // Linked from a dark-only page, so it stays dark.
+  document.documentElement.dataset.theme = 'dark';
+  const a = document.getElementById('back'); a.href = D.back; a.hidden = false;
+}
 if (D.otherRepos.length) document.getElementById('otherNote').textContent = ` Smaller repos (${D.otherRepos.join(', ')}) are folded into “Other”.`;
 {
   const notes = [];
