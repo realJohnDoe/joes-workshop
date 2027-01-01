@@ -1,0 +1,29 @@
+/* The report as linked from the workshop board (--back). It follows board.css, which is
+   inlined before it: this maps the report's tokens onto the board's and restyles what
+   board.css has no class for. The banner stays on the board, where it shows live state. */
+:root[data-theme="workshop"] {
+  --page: var(--deck); --surface: var(--metal); --ink: var(--fg); --ink-2: var(--fg);
+  --muted: #9a93c8; /* the report has a --muted too, so the board's is restated */
+  --grid: #1f2a42; --axis: #3d4766; --ring: rgba(94, 231, 242, .13);
+  --font: var(--f-body); --s1: var(--holo);
+  color-scheme: dark;
+}
+main { padding: 24px 0 0; gap: 22px; }
+#back { color: var(--holo); font: 12px var(--f-mono); letter-spacing: .04em; text-transform: uppercase; }
+#eyebrow { display: none; } /* the window moves into the status strip */
+h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 700; letter-spacing: .03em; }
+p { color: var(--muted); }
+.status { margin: 0; }
+section.panel { padding: 0 0 14px; gap: 0; border-radius: 8px; border-color: var(--metal-lo); }
+section.panel .module-head { padding-right: 22px; }
+.module h2 { font-weight: 600; }
+.body { margin: 14px 22px 0; padding: 14px; border-radius: 4px; background: var(--glass); border: 1px solid #000; box-shadow: inset 0 0 0 1px var(--holo-dim); }
+.legend, .chart text, .tip, table, summary { font-family: var(--f-mono); }
+.legend, summary { font-size: 12px; }
+.chart text { font-family: var(--f-mono); font-size: 10px; }
+summary { color: var(--holo); }
+.tip { background: var(--metal); border-color: var(--seam); border-radius: var(--r); box-shadow: 0 8px 20px #0009; }
+@media (max-width: 560px) {
+  section.panel .module-head { padding-inline: 12px; }
+  .body { margin-inline: 8px; padding: 10px; }
+}

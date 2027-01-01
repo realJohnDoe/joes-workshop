@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { repoColor, seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
 import { build, halve, mondayOf, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
 
 describe("parseLog", () => {
@@ -104,5 +105,15 @@ describe("parseExcludes", () => {
       { ref: "realjohndoe/structra#61", reason: "25.8k lines" },
       { ref: "kenpo-notes#90", reason: "" },
     ]);
+  });
+});
+
+describe("repo colors", () => {
+  test("a series has the colour its repo's chips have on the board, and no two share one", () => {
+    const series = ["meridian", "unlisted", "joes-workshop", "another", "Other"];
+    const colors = seriesColors(series);
+    assert.equal(colors.meridian, repoColor("o/meridian"));
+    assert.equal(colors["joes-workshop"], repoColor("o/joes-workshop"));
+    assert.equal(new Set(Object.values(colors)).size, series.length);
   });
 });

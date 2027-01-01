@@ -80,7 +80,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .throughput
-          key: throughput-${{ steps.day.outputs.day }}-${{ hashFiles('tools/throughput/**') }}
+          key: throughput-${{ steps.day.outputs.day }}-${{ hashFiles('tools/throughput/**', 'skills/dispatcher/board/board.css', 'skills/dispatcher/board/components/repo-colors.js') }}
           restore-keys: throughput-
       # A failure leaves the last report in place and the board still deploys.
       - name: Build the throughput report

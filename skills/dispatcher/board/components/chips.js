@@ -1,15 +1,10 @@
 /** @import { Card } from "../../scripts/board.ts" */
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
+import { repoColor } from "./repo-colors.js";
 
-// Each repo keeps its colour from run to run: it comes from the name, not the order.
-const REPO_COLORS = ["#5ee7f2", "#b99cff", "#ffc36b", "#7fb2ff", "#6fd38a", "#ff9ec2", "#f5a97f", "#c3e88d"];
 /** @param {string} repo owner/name */
-export const repoChip = (repo) => {
-  let h = 0;
-  for (const c of repo) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `<span class="chip repo" style="--repo:${REPO_COLORS[h % REPO_COLORS.length]}">${esc(repo.split("/")[1] ?? repo)}</span>`;
-};
+export const repoChip = (repo) => `<span class="chip repo" style="--repo:${repoColor(repo)}">${esc(repo.split("/")[1] ?? repo)}</span>`;
 // No chip for `blocked`: those cards have a stage of their own, and their reason names the blocker.
 export const SUB = { decide: "Decide", afterMerge: "After merge", goAhead: "Go ahead?", plan: "Plan", tier: "Tier?", assigned: "Assigned" };
 // On every Stuck and Waiting for human card, and on any other issue without `ready-for-agent`
