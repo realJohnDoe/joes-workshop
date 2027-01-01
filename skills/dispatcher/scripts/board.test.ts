@@ -205,13 +205,12 @@ describe("render", () => {
     assert.doesNotMatch(render({ ...fresh, state: "paused" as const }, at), /last ran/);
   });
 
-  test("shows the last run's cost and the last 7 days', and nothing before any is recorded", () => {
-    assert.doesNotMatch(render(board, now), /runs, 7 days/);
+  test("shows no dollar figures, even when runs have recorded a cost", () => {
     const at = new Date("2026-11-17T00:10:00Z");
-    const costs = [{ at: "2026-11-01T20:00:00Z", usd: 50 }, { at: "2026-11-15T20:00:00Z", usd: 3.5 }, { at: "2026-11-16T20:00:00Z", usd: 13.19 }];
+    const costs = [{ at: "2026-11-15T20:00:00Z", usd: 3.5 }, { at: "2026-11-16T20:00:00Z", usd: 13.19 }];
     const h = render({ ...board, costs }, at);
-    assert.match(h, /last recorded run <b>\$13\.19</);
-    assert.match(h, /runs, 7 days <b>\$16\.69</);
+    assert.doesNotMatch(h, /\$\d/);
+    assert.doesNotMatch(h, /last recorded run|runs, 7 days/);
   });
 
   test("addCost appends, replaces a run listed twice, and keeps the newest 60", () => {
