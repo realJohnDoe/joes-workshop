@@ -55,8 +55,10 @@ th,td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--grid)}
 th:first-child,td:first-child{text-align:left}
 th{color:var(--muted);font-weight:500}
 .callout{border-left:3px solid var(--s2);padding:4px 0 4px 12px;font-size:13px;color:var(--ink-2)}
+.body{display:flex;flex-direction:column;gap:12px;min-width:0}
 footer p{font-size:12px;color:var(--muted)}
 </style>
+__THEME__
 
 <main>
 <header>
@@ -68,27 +70,33 @@ footer p{font-size:12px;color:var(--muted)}
 
 <div class="tiles" id="tiles"></div>
 
-<section class="panel" aria-labelledby="h-prs">
-  <h2 id="h-prs">Merged PRs per week</h2>
+<section class="panel module" aria-labelledby="h-prs">
+  <div class="module-head"><h2 id="h-prs">Merged PRs per week</h2></div>
+  <div class="body">
   <ul class="legend" id="lg-prs"></ul>
   <div class="chart" id="c-prs"></div>
   <details><summary>Show as table</summary><div class="tablewrap" id="t-prs"></div></details>
+  </div>
 </section>
 
-<section class="panel" aria-labelledby="h-add">
-  <h2 id="h-add">Lines added per week</h2>
+<section class="panel module" aria-labelledby="h-add">
+  <div class="module-head"><h2 id="h-add">Lines added per week</h2></div>
+  <div class="body">
   <ul class="legend" id="lg-add"></ul>
   <div class="chart" id="c-add"></div>
   <p class="note" id="addNote"></p>
   <details><summary>Show as table</summary><div class="tablewrap" id="t-add"></div></details>
+  </div>
 </section>
 
-<section class="panel" aria-labelledby="h-size">
-  <h2 id="h-size">PR size</h2>
+<section class="panel module" aria-labelledby="h-size">
+  <div class="module-head"><h2 id="h-size">PR size</h2></div>
+  <div class="body">
   <p class="note">Merged PRs by lines added, stacked by repository. Bins widen as sizes grow. PRs with no line count, and those left out above, aren’t included.</p>
   <ul class="legend" id="lg-size"></ul>
   <div class="chart" id="c-size"></div>
   <details><summary>Show as table</summary><div class="tablewrap" id="t-size"></div></details>
+  </div>
 </section>
 
 <footer><p>Source: GitHub search (<code>is:pr author:… is:merged</code>) for PR counts. Lines added come from the insertions in each PR’s merge or squash commit on the default branch, which matches GitHub’s “additions” for squash merges. PRs without a matching commit count in the PR chart only. Generated <span id="generated"></span>.</p></footer>
@@ -96,12 +104,12 @@ footer p{font-size:12px;color:var(--muted)}
 
 <script>
 const D = __DATA__;
-const COLORS = D.series.map((_,i)=>`var(--s${i+1})`);
-const colorOf = Object.fromEntries(D.series.map((s,i)=>[s,COLORS[i]]));
+// The board's repo colours when linked from it, else the page's own in series order.
+const colorOf = D.colors ?? Object.fromEntries(D.series.map((s,i)=>[s,`var(--s${i+1})`]));
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtD = iso => { const d=new Date(iso+'T00:00:00Z'); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
 const nf = new Intl.NumberFormat('en-US');
-const compact = v => v>=1000 ? (v/1000).toFixed(v%1000===0?0:1).replace(/\.0$/,'')+'k' : String(v);
+const compact = (v, digits=1) => { const [d,u] = v>=1e6 ? [1e6,'M'] : v>=1000 ? [1000,'k'] : [1,'']; return +(v/d).toFixed(digits) + u; };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const fmtLong = iso => `${fmtD(iso)} ${iso.slice(0,4)}`;
 const list = a => a.length < 2 ? a.join('') : a.slice(0,-1).join(', ') + ' and ' + a.at(-1);
@@ -109,8 +117,7 @@ document.getElementById('eyebrow').textContent = `Merged pull requests · ${fmtL
 document.getElementById('generated').textContent = fmtLong(D.generated);
 if (D.public) document.getElementById('scope').textContent = 'Every pull request merged in the window in a public repository,';
 if (D.back) {
-  // Linked from a dark-only page, so it stays dark.
-  document.documentElement.dataset.theme = 'dark';
+  document.documentElement.dataset.theme = 'workshop';
   const a = document.getElementById('back'); a.href = D.back; a.hidden = false;
 }
 if (D.otherRepos.length) document.getElementById('otherNote').textContent = ` Smaller repos (${D.otherRepos.join(', ')}) are folded into “Other”.`;
@@ -128,13 +135,19 @@ const totPR = sum(Object.values(D.prs).map(sum));
 const totAdd = sum(Object.values(D.adds).map(sum));
 const weeklyPR = D.weeks.map((_,i)=>sum(D.series.map(s=>D.prs[s][i])));
 const best = weeklyPR.indexOf(Math.max(...weeklyPR));
-document.getElementById('tiles').innerHTML = [
+const stats = [
   [nf.format(totPR),'merged PRs'],
   [nf.format(Math.round(totPR/((Date.parse(D.until)-Date.parse(D.since))/6048e5+1/7))),'PRs per week, average'],
   [`${weeklyPR[best]}`, `busiest week (${fmtD(D.weeks[best])})`],
   [D.totals.repos,'repositories'],
   [compact(D.totals.added),'lines added'],
-].map(([v,l])=>`<div class="tile"><span class="v">${v}</span><span class="l">${l}</span></div>`).join('');
+];
+const tiles = document.getElementById('tiles');
+if (D.back) { // the board's status strip
+  tiles.className = 'status';
+  const window = `<span><b>${fmtLong(D.since)} – ${fmtLong(D.until)}</b></span>`;
+  tiles.innerHTML = `<div class="items">${window}${stats.map(([v,l])=>`<span>${l} <b>${v}</b></span>`).join('')}</div>`;
+} else tiles.innerHTML = stats.map(([v,l])=>`<div class="tile"><span class="v">${v}</span><span class="l">${l}</span></div>`).join('');
 
 function niceMax(v){ const p=Math.pow(10,Math.floor(Math.log10(v))); for(const m of [1,1.5,2,2.5,3,4,5,6,8,10]) if(m*p>=v) return m*p; }
 function ticks(max){ const p=Math.pow(10,Math.floor(Math.log10(max))); let step=p; for(const m of [.2,.25,.5,1,2]) { if(max/(m*p)<=6){step=m*p;break;} } const t=[]; for(let v=0;v<=max+1e-9;v+=step) t.push(Math.round(v)); return t; }
@@ -167,7 +180,7 @@ function chart(id, values, series, unit, X=WEEKS, empty='No merges'){
     const band=iw/n, bw=Math.max(3,band*0.7), gap=2;
     let g='';
     for(const t of ticks(ymax)){ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--${t===0?'axis':'grid'})" stroke-width="1"/>`;
-      g+=`<text x="${m.l-8}" y="${y(t)+4}" text-anchor="end">${compact(t)}</text>`; }
+      g+=`<text x="${m.l-8}" y="${y(t)+4}" text-anchor="end">${compact(t, 2)}</text>`; }
     // Skip a label that would crowd the last one drawn, sized by its own length.
     let lastX=-99, lastW=0;
     X.labels().forEach((t,i)=>{ if(!t) return; const x=m.l+i*band+band/2, w=t.length*6.2; if(x-lastX<(w+lastW)/2+6) return; lastX=x; lastW=w; g+=`<text x="${x}" y="${H-8}" text-anchor="middle">${t}</text>`; });

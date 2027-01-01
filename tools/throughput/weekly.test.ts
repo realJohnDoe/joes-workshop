@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { repoColor, seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
 import { build, halve, mondayOf, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
 
 describe("parseLog", () => {
@@ -101,5 +102,15 @@ describe("parseExcludes", () => {
   test("reads one reference per line, dropping comments and blank lines", () => {
     const text = ["# header comment", "", "realJohnDoe/Structra#61  # 25.8k lines", "kenpo-notes#90", "  "].join("\n");
     assert.deepEqual(parseExcludes(text), ["realjohndoe/structra#61", "kenpo-notes#90"]);
+  });
+});
+
+describe("repo colors", () => {
+  test("a series has the colour its repo's chips have on the board, and no two share one", () => {
+    const series = ["meridian", "unlisted", "joes-workshop", "another", "Other"];
+    const colors = seriesColors(series);
+    assert.equal(colors.meridian, repoColor("o/meridian"));
+    assert.equal(colors["joes-workshop"], repoColor("o/joes-workshop"));
+    assert.equal(new Set(Object.values(colors)).size, series.length);
   });
 });

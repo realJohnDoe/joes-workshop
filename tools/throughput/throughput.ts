@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
 import { arg, flag, main, run } from "../../skills/_shared/cli.ts";
 import { api } from "../../skills/_shared/github.ts";
 import { build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
@@ -104,11 +105,20 @@ main(() => {
   const unmatched = excludes.filter((x) => !report.excluded.some((e) => x.endsWith(`${e.repo}#${e.number}`.toLowerCase())));
   if (unmatched.length) console.error(`throughput: exclusion matched no merged PR in the window: ${unmatched.join(", ")}`);
 
-  const page = readFileSync(join(here, "report.html"), "utf8").replace(
-    "__DATA__",
-    () => // `<` is escaped so a PR title can't close the page's script element.
-      JSON.stringify({ ...report, generated: isoDay(Date.now()), public: publicOnly, back }).replaceAll("<", "\\u003c"),
-  );
+  // Linked from the workshop board, the page takes the board's look, inlined so it stays one file.
+  const read = (path: string) => readFileSync(join(here, path), "utf8");
+  const theme = back
+    ? [
+        `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">`,
+        `<style>${read("../../skills/dispatcher/board/board.css")}</style>`,
+        `<style>${read("workshop.css")}</style>`,
+      ].join("\n")
+    : "";
+  const data = { ...report, generated: isoDay(Date.now()), public: publicOnly, back, colors: back ? seriesColors(report.series) : undefined };
+  const page = read("report.html")
+    .replace("__THEME__", () => theme)
+    // `<` is escaped so a PR title can't close the page's script element.
+    .replace("__DATA__", () => JSON.stringify(data).replaceAll("<", "\\u003c"));
   writeFileSync(out, page);
   console.log(JSON.stringify({ out, ...report.totals, missing: report.missing, excluded: report.excluded }, null, 2));
 });
