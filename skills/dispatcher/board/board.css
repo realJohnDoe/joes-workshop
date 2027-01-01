@@ -107,6 +107,7 @@ h1, h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
 }
 
 main { max-width: 1080px; margin: 0 auto; }
+.home { max-width: 1080px; margin: 24px auto 0; color: var(--muted); font-size: 13px; }
 
 /* ---------- notices: paused, stale, load error ---------- */
 .notice {
