@@ -12,7 +12,7 @@ node tools/throughput/throughput.ts --out throughput.html
 | `--out` | `throughput.html` | where the page goes |
 | `--author` | `@me` | whose PRs |
 | `--public` | off | only PRs in public repos |
-| `--back` | none | where the page's "Workshop board" link goes; with it the page is always dark |
+| `--back` | none | where the page's "Workshop board" link goes; with it the page takes the board's look |
 | `--top` | `7` | repos with their own color |
 | `--exclude` | none | `owner/repo#N` or `repo#N`, comma-separated: more PRs to leave out of the lines chart for this run, on top of `exclude.txt` |
 | `--cache` | `<tmp>/throughput-cache` | the partial clones, reused on later runs |
@@ -31,7 +31,7 @@ Check the lines chart before sharing it: one huge bar usually means a bulk PR (v
 
 ## On the workshop board
 
-[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the board's status strip. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache.
+[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the board's status strip. Linked that way (`--back`), it wears the board's look: [`board.css`](../../skills/dispatcher/board/board.css) and `workshop.css` inlined, and each repo in the colour its chips have on the board ([`repo-colors.js`](../../skills/dispatcher/board/components/repo-colors.js)). Without `--back` it is a neutral page that follows light or dark mode. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache.
 
 ## Developing
 
