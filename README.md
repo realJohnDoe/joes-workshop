@@ -25,6 +25,7 @@ This repo was called `agent-skills` until it was renamed to `joes-workshop`; the
 | [`survey-retro`](skills/survey-retro/SKILL.md) | Reviews the agent sessions that worked in one repo since its last retro and files the top changes to their environment (checks, review, steering files, tools) that would have stopped them going wrong. |
 | [`dependency-maintenance`](skills/dependency-maintenance/SKILL.md) | Finds the dependency decisions Dependabot can't make (majors, held-back pins, replacements, removals, gaps in Dependabot's own coverage) in one repository or several, in any language, files one issue per decision in the repo it belongs to, and publishes a report linking them. |
 | [`page-baseline`](skills/page-baseline/SKILL.md) | The shared baseline for a page in any workshop repo: home link, link preview tags, icons, notch safe areas, focus outline, light and dark, reduced motion, with one CSS snippet to copy. |
+| [`yaml-files`](skills/yaml-files/SKILL.md) | How an app keeps user data safe in YAML files or Markdown frontmatter: versions, unreadable files, unknown keys, errors, dates, diffs, remote writes and round-trip tests, each with a precedent. |
 
 A skill holds only what's true for every repo. Each repo's own rules (pins and why, package manager, labels beyond the workshop's) stay in that repo's `CLAUDE.md`/docs, and the skill reads them before it decides anything.
 
