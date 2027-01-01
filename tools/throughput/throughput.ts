@@ -58,6 +58,9 @@ const repoLines = (repo: string, since: string, cache: string): Map<number, Line
   // Two weeks of margin: a PR merged on `since` may have been committed earlier.
   const from = isoDay(Date.parse(since) - 14 * 864e5);
   git("fetch", "--quiet", "--filter=blob:none", `--shallow-since=${from}`, "origin", "HEAD");
+  // The oldest commits of a shallow clone have no parents, so git would count every file
+  // in the repo as added by them. One commit deeper gives each one its parent.
+  git("fetch", "--quiet", "--filter=blob:none", "--deepen=1", "origin", "HEAD");
   return parseLog(git("log", "--first-parent", "-m", `--since=${from}`, "--format=@@%s", "--shortstat", "FETCH_HEAD"));
 };
 
@@ -72,11 +75,15 @@ main(() => {
   // owner/repo#N or repo#N: the checked-in list in exclude.txt, plus any passed for this run.
   const excludes = [
     ...parseExcludes(readFileSync(join(here, "exclude.txt"), "utf8")),
-    ...(arg("--exclude") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+    ...(arg("--exclude") ?? "")
+      .split(",")
+      .map((s) => ({ ref: s.trim().toLowerCase(), reason: "left out for this run" }))
+      .filter((x) => x.ref),
   ];
-  const isExcluded = (pr: Pr) =>
-    excludes.includes(`${pr.repo}#${pr.number}`.toLowerCase()) ||
-    excludes.includes(`${pr.repo.split("/")[1]}#${pr.number}`.toLowerCase());
+  const excludeReason = (pr: Pr) =>
+    excludes.find((x) =>
+      [`${pr.repo}#${pr.number}`, `${pr.repo.split("/")[1]}#${pr.number}`].some((ref) => ref.toLowerCase() === x.ref),
+    )?.reason;
 
   // Who to report on. `@me` is whoever `gh` is signed in as, which in a workflow is its bot.
   const publicOnly = flag("--public");
@@ -100,9 +107,11 @@ main(() => {
     since,
     until,
     top,
-    excluded: isExcluded,
+    excluded: excludeReason,
   });
-  const unmatched = excludes.filter((x) => !report.excluded.some((e) => x.endsWith(`${e.repo}#${e.number}`.toLowerCase())));
+  const unmatched = excludes
+    .map((x) => x.ref)
+    .filter((ref) => !report.excluded.some((e) => ref.endsWith(`${e.repo}#${e.number}`.toLowerCase())));
   if (unmatched.length) console.error(`throughput: exclusion matched no merged PR in the window: ${unmatched.join(", ")}`);
 
   // Linked from the workshop board, the page takes the board's look, inlined so it stays one file.

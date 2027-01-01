@@ -67,7 +67,7 @@ describe("build", () => {
     pr("tiny", 1, "2026-05-29T10:00:00Z"),
   ];
   const lines = (p: Pr) => (p.repo === "me/big" && p.number === 3 ? undefined : { added: p.number * 100, deleted: 1 });
-  const opts = { since: "2026-05-20", until: "2026-05-31", top: 2, excluded: (p: Pr) => p.repo === "me/mid" && p.number === 2 };
+  const opts = { since: "2026-05-20", until: "2026-05-31", top: 2, excluded: (p: Pr) => (p.repo === "me/mid" && p.number === 2 ? "generated" : undefined) };
 
   test("bins by Monday week, folds repos past the top ones into Other, and keeps exclusions in the PR counts", () => {
     const r = build(prs, lines, opts);
@@ -77,7 +77,7 @@ describe("build", () => {
     assert.deepEqual(r.prs, { big: [1, 2], mid: [1, 1], Other: [1, 1] });
     assert.deepEqual(r.adds, { big: [100, 200], mid: [100, 0], Other: [100, 100] });
     assert.deepEqual(r.missing, { big: 1 });
-    assert.deepEqual(r.excluded, [{ repo: "mid", number: 2, title: "mid 2", added: 200 }]);
+    assert.deepEqual(r.excluded, [{ repo: "mid", number: 2, title: "mid 2", added: 200, reason: "generated", url: "https://github.com/me/mid/pull/2" }]);
     assert.deepEqual(r.totals, { prs: 7, added: 600, deleted: 5, repos: 4 });
   });
 
@@ -87,7 +87,7 @@ describe("build", () => {
     const many = sizes.map((_, i) => pr("big", i + 1, "2026-05-20T10:00:00Z"));
     const r = build([...many, pr("big", 99, "2026-05-20T10:00:00Z"), pr("mid", 1, "2026-05-21T10:00:00Z")],
       (p) => (p.number === 99 ? undefined : sized(p.repo === "me/mid" ? 5 : sizes[p.number - 1])),
-      { ...opts, excluded: (p) => p.repo === "me/mid" });
+      { ...opts, excluded: (p) => (p.repo === "me/mid" ? "" : undefined) });
     assert.deepEqual(r.sizes.bins, [0, 10, 50, 100, 250, 500, 1000, 2500]);
     assert.deepEqual(r.sizes.prs.big, [2, 1, 1, 1, 0, 0, 0, 2]);
     assert.deepEqual(r.sizes.prs.mid, [0, 0, 0, 0, 0, 0, 0, 0]);
@@ -99,9 +99,12 @@ describe("build", () => {
 });
 
 describe("parseExcludes", () => {
-  test("reads one reference per line, dropping comments and blank lines", () => {
+  test("reads one reference per line with its reason, dropping comment and blank lines", () => {
     const text = ["# header comment", "", "realJohnDoe/Structra#61  # 25.8k lines", "kenpo-notes#90", "  "].join("\n");
-    assert.deepEqual(parseExcludes(text), ["realjohndoe/structra#61", "kenpo-notes#90"]);
+    assert.deepEqual(parseExcludes(text), [
+      { ref: "realjohndoe/structra#61", reason: "25.8k lines" },
+      { ref: "kenpo-notes#90", reason: "" },
+    ]);
   });
 });
 

@@ -72,7 +72,7 @@ export type Report = {
   adds: Record<string, number[]>;
   totals: { prs: number; added: number; deleted: number; repos: number };
   missing: Record<string, number>; // PRs with no matching commit, per repo
-  excluded: { repo: string; number: number; title: string; added: number }[];
+  excluded: { repo: string; number: number; title: string; added: number; reason: string; url: string }[];
   // PRs per size bin (lines added), stacked by series like the weekly charts. Only PRs
   // with lines and not excluded count, so it sums to the PRs the lines chart covers.
   sizes: { bins: number[]; prs: Record<string, number[]> };
@@ -83,7 +83,8 @@ export type Report = {
 export const build = (
   prs: Pr[],
   lines: (pr: Pr) => Lines | undefined,
-  opts: { since: string; until: string; top: number; excluded: (pr: Pr) => boolean },
+  // `excluded` gives the reason a PR is left out of the lines, or undefined to count it.
+  opts: { since: string; until: string; top: number; excluded: (pr: Pr) => string | undefined },
 ): Report => {
   const first = mondayOf(opts.since);
   const weeks: string[] = [];
@@ -117,10 +118,12 @@ export const build = (
     r.prs[s][w]++;
     r.totals.prs++;
     const l = lines(pr);
+    const reason = opts.excluded(pr);
     if (!l) {
       r.missing[name(pr)] = (r.missing[name(pr)] ?? 0) + 1;
-    } else if (opts.excluded(pr)) {
-      r.excluded.push({ repo: name(pr), number: pr.number, title: pr.title, added: l.added });
+    } else if (reason !== undefined) {
+      const url = `https://github.com/${pr.repo}/pull/${pr.number}`;
+      r.excluded.push({ repo: name(pr), number: pr.number, title: pr.title, added: l.added, reason, url });
     } else {
       r.adds[s][w] += l.added;
       r.totals.added += l.added;
@@ -131,11 +134,13 @@ export const build = (
   return r;
 };
 
-// PR references from `exclude.txt`: one `owner/repo#N` or `repo#N` per line, lowercased.
-// Blank lines are skipped, and `#` followed by a space starts a comment, so `repo#12` is
-// a reference and `repo#12  # vendored data` is the same reference with a reason.
-export const parseExcludes = (text: string): string[] =>
-  text
-    .split("\n")
-    .map((l) => l.replace(/(^|\s)#\s.*$/, "").trim().toLowerCase())
-    .filter(Boolean);
+// PR references from `exclude.txt`: one `owner/repo#N` or `repo#N` per line, lowercased,
+// each with its reason. Blank lines are skipped, and `#` followed by a space starts a
+// comment, so `repo#12` is a reference and `repo#12  # vendored data` is the same
+// reference with a reason.
+export const parseExcludes = (text: string): { ref: string; reason: string }[] =>
+  text.split("\n").flatMap((line) => {
+    const m = line.match(/(^|\s)#\s+(.*)$/);
+    const ref = line.slice(0, m?.index ?? line.length).trim().toLowerCase();
+    return ref ? [{ ref, reason: m?.[2].trim() ?? "" }] : [];
+  });
