@@ -53,8 +53,10 @@ the session id.
 Every tag reads the PR before it merged, so `clean` can hide the worst session: also
 list the failed runs since `<date>` (`gh api "repos/<owner/repo>/actions/runs?status=failure"`)
 and read the session whose merge each one follows, and any PR still open after two
-days: a stuck PR is tagged `clean` too. Read the **worst-tagged 5 to 10
-sessions** and skip the clean ones. A `not-run`
+days: a stuck PR is tagged `clean` too. In a repo that publishes, compare the
+releases with what merged: a fix that never shipped, or a release that changed
+nothing, leaves every run green. Read the **worst-tagged 5 to 10 sessions** and
+skip the other clean ones. A `not-run`
 that skips a gate outside the diff's scope ("nothing outside `animations/`
 changed") is noise. One that skips a finding's acceptance check is a lead:
 re-run that check yourself where it is cheap (headless Chrome is usually at
@@ -63,9 +65,8 @@ finding at what the skip cost.
 
 ### 2. Read each session
 
-Read with `mcp__claude-code-remote__list_events`, not from disk. Cloud sessions
-are reclaimed, and their logs aren't kept on the machine. Pass
-`kinds: ["user","assistant","result"]` and `limit: 100`. Scheduled runs may lack
+Read with `mcp__claude-code-remote__list_events` (sessions leave no logs on disk),
+with `kinds: ["user","assistant","result"]` and `limit: 100`. Scheduled runs lack
 that tool (ToolSearch finds no `list_events`); then read each session's PR bodies,
 its `Claude-Session:` commits and its failed CI job logs
 (`gh api repos/<owner/repo>/actions/jobs/<id>/logs`) instead, and say so in the
