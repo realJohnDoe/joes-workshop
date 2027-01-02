@@ -18,8 +18,10 @@ section.panel { padding: 0 0 14px; gap: 0; border-radius: 8px; border-color: var
 section.panel .module-head { padding-right: 22px; }
 .module h2 { font-weight: 600; }
 .body { margin: 14px 22px 0; padding: 14px; border-radius: 4px; background: var(--glass); border: 1px solid #000; box-shadow: inset 0 0 0 1px var(--holo-dim); }
-.legend, .chart text, .tip, table, summary { font-family: var(--f-mono); }
-.legend, summary { font-size: 12px; }
+.legend, .wk, .chart text, .tip, table, summary { font-family: var(--f-mono); }
+.legend, .wk, summary { font-size: 12px; }
+.wk { color: var(--muted); }
+.chart:focus-visible { outline-color: var(--holo); }
 .chart text { font-family: var(--f-mono); font-size: 10px; }
 summary { color: var(--holo); }
 .tip { background: var(--metal); border-color: var(--seam); border-radius: var(--r); box-shadow: 0 8px 20px #0009; }

@@ -69,6 +69,7 @@ export type CostReport = {
   usd: Record<string, number[]>; // dollars per week, per series
   count: number;
   total: number;
+  from?: string; // the first day with a recorded cost; weeks before it are unknown, not free
   outliers: { date: string; repo: string; usd: number; why: string }[]; // left off on purpose
 };
 
@@ -97,7 +98,8 @@ export const weeklyCost = (records: Record_[], opts: { since: string; until: str
   // Adding cents in floating point leaves long tails.
   const cents = (n: number) => Math.round(n * 100) / 100;
   for (const s of series) usd[s] = usd[s].map(cents);
-  return { series, usd, count: shown.length, total: cents(shown.reduce((t, s) => t + s.usd, 0)), outliers };
+  const from = records.flatMap((r) => (r.usd !== undefined || r.outlierUsd !== undefined ? [r.date!] : [])).sort()[0];
+  return { series, usd, from, count: shown.length, total: cents(shown.reduce((t, s) => t + s.usd, 0)), outliers };
 };
 
 export type Report = {

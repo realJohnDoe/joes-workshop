@@ -1,6 +1,6 @@
 # Throughput
 
-An HTML report of your merged PRs and the lines they added, per week, stacked by repo: one chart of PR counts, one of lines added, and a histogram of PR sizes (PRs per bin of lines added: under 10, 10–49, 50–99, 100–249, 250–499, 500–999, 1,000–2,499, 2,500 and up). It covers every repo GitHub search finds PRs of yours in. The seven busiest repos get their own color; the rest fold into "Other", since more than eight series can't be told apart.
+An HTML report of your merged PRs and the lines they added, per week, stacked by repo: one chart of PR counts, one of lines added, and below them a histogram of PR sizes (PRs per bin of lines added: under 10, 10–49, 50–99, 100–249, 250–499, 500–999, 1,000–2,499, 2,500 and up). It covers every repo GitHub search finds PRs of yours in. The seven busiest repos get their own color; the rest fold into "Other", since more than eight series can't be told apart.
 
 ```
 node tools/throughput/throughput.ts --out throughput.html
@@ -23,6 +23,10 @@ It needs `gh` signed in and `git`. It prints the totals, the PRs it found no lin
 `exclude.txt` lists the PRs every run leaves out of the lines chart and the size histogram (they still count as PRs), such as migrated code or generated data: one `owner/repo#N` per line, with the reason after ` # `. The page lists each one in a collapsed table under the lines chart, with its title, lines added and reason. An entry that matches no merged PR in the window, such as one older than `--since`, is printed as a warning and otherwise ignored.
 
 Check the lines chart before sharing it: one huge bar usually means a bulk PR (vendored or migrated code, a lockfile, generated JSON). Find it in the table view, try it with `--exclude`, then add it to `exclude.txt` to keep it out.
+
+## Reading the charts
+
+The weekly charts (PRs, lines added and, with `--costs`, session cost) share their weeks. Hovering a week highlights it in all of them; a click, tap or left and right arrow keeps it selected until Esc or the same week again. Each panel's header shows the selected week's total, and only the chart being pointed at shows the breakdown by repo. Weeks before the first recorded session are shaded in the cost chart: their cost is unknown, not zero.
 
 ## Where the numbers come from
 

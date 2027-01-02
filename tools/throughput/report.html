@@ -4,7 +4,7 @@
 <title>Code Throughput</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: single reading column; two full-width chart panels, each with legend above and a table view below */
+/* Layout: single reading column; full-width chart panels, the weekly ones first with aligned weeks and linked selection, each with legend above and a table view below */
 :root{
   --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink-2:#52514e; --muted:#6f6d68;
   --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10);
@@ -36,7 +36,13 @@ section.panel[hidden]{display:none}
 .legend li{display:flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .legend li.off{opacity:.45}
+.module-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.wk{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .chart{position:relative;min-width:0}
+.chart:focus-visible{outline:2px solid var(--s1);outline-offset:2px;border-radius:4px}
+.chart .hit{cursor:pointer}
+.chart .gap-label{paint-order:stroke;stroke:var(--surface);stroke-width:4px}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{font-family:var(--font);font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
 .tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--ring);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.12);min-width:180px;z-index:2}
@@ -62,6 +68,7 @@ table.list{width:100%;white-space:normal}
 .list a{color:var(--ink)}
 .list span{display:block;color:var(--muted)}
 @media (max-width:600px){
+  .wk{flex-basis:100%} /* its own line always, so selecting a week never moves the chart */
   .list,.list tbody,.list tr,.list td{display:block}
   .list thead{display:none}
   .list tr{padding:8px 0;border-bottom:1px solid var(--grid)}
@@ -88,7 +95,7 @@ __THEME__
 <div class="tiles" id="tiles"></div>
 
 <section class="panel module" aria-labelledby="h-prs">
-  <div class="module-head"><h2 id="h-prs">Merged PRs per week</h2></div>
+  <div class="module-head"><h2 id="h-prs">Merged PRs per week</h2><span class="wk" id="r-prs"></span></div>
   <div class="body">
   <ul class="legend" id="lg-prs"></ul>
   <div class="chart" id="c-prs"></div>
@@ -97,7 +104,7 @@ __THEME__
 </section>
 
 <section class="panel module" aria-labelledby="h-add">
-  <div class="module-head"><h2 id="h-add">Lines added per week</h2></div>
+  <div class="module-head"><h2 id="h-add">Lines added per week</h2><span class="wk" id="r-add"></span></div>
   <div class="body">
   <ul class="legend" id="lg-add"></ul>
   <div class="chart" id="c-add"></div>
@@ -111,18 +118,8 @@ __THEME__
   </div>
 </section>
 
-<section class="panel module" aria-labelledby="h-size">
-  <div class="module-head"><h2 id="h-size">PR size</h2></div>
-  <div class="body">
-  <p class="note">Merged PRs by lines added, stacked by repository. Bins widen as sizes grow. PRs with no line count, and those left out above, aren’t included.</p>
-  <ul class="legend" id="lg-size"></ul>
-  <div class="chart" id="c-size"></div>
-  <details><summary>Show as table</summary><div class="tablewrap" id="t-size"></div></details>
-  </div>
-</section>
-
 <section class="panel module" aria-labelledby="h-cost" id="cost" hidden>
-  <div class="module-head"><h2 id="h-cost">Claude session cost per week</h2></div>
+  <div class="module-head"><h2 id="h-cost">Claude session cost per week</h2><span class="wk" id="r-cost"></span></div>
   <div class="body">
   <p class="note" id="costNote"></p>
   <ul class="legend" id="lg-cost"></ul>
@@ -135,7 +132,18 @@ __THEME__
   </div>
 </section>
 
+<section class="panel module" aria-labelledby="h-size">
+  <div class="module-head"><h2 id="h-size">PR size</h2></div>
+  <div class="body">
+  <p class="note">Merged PRs by lines added, stacked by repository. Bins widen as sizes grow. PRs with no line count, and those left out above, aren’t included.</p>
+  <ul class="legend" id="lg-size"></ul>
+  <div class="chart" id="c-size"></div>
+  <details><summary>Show as table</summary><div class="tablewrap" id="t-size"></div></details>
+  </div>
+</section>
+
 <footer><p>Source: GitHub search (<code>is:pr author:… is:merged</code>) for PR counts. Lines added come from the insertions in each PR’s merge or squash commit on the default branch, which matches GitHub’s “additions” for squash merges. PRs without a matching commit count in the PR chart only. Generated <span id="generated"></span>.</p></footer>
+<p class="sr" id="live" aria-live="polite"></p>
 </main>
 
 <script>
@@ -210,19 +218,60 @@ const SIZES = {
 };
 function isoAdd(iso,days){ return new Date(Date.parse(iso+'T00:00:00Z')+days*864e5).toISOString().slice(0,10); }
 
-function chart(id, values, series, unit, X=WEEKS, empty='No merges', colors=colorOf, fmt=v=>nf.format(v), axis=v=>compact(v,2), floor=0){
+// A week selected in one weekly chart is selected in all of them: they share one group.
+// Hovering previews a week; a click, tap or arrow key keeps it until Esc or the same again.
+const group = () => ({pin:null, hover:null, views:[]});
+const WEEKLY = group(), groups = [WEEKLY];
+// Only the chart being pointed at or driven shows the per-repo tooltip.
+const tipOn = (view, i) => groups.forEach(g=>g.views.forEach(v=>{ v.tipAt = v===view ? i : null; v.paint(); }));
+function clearSelection(){ groups.forEach(g=>{g.pin=g.hover=null;}); tipOn(null,null); }
+addEventListener('keydown',e=>{ if(e.key==='Escape') clearSelection(); });
+// A tap elsewhere puts the tooltip away and keeps the selection.
+addEventListener('pointerdown',e=>{ if(!e.target.closest('.chart')) tipOn(null,null); });
+const sync = g => g.views.forEach(v=>v.paint());
+const announce = g => { const i=g.pin; document.getElementById('live').textContent = i===null ? 'Selection cleared' : `${g.views[0].X.tip(i)}: ${g.views.map(v=>v.total(i)).join(', ')}`; };
+
+function chart(id, values, series, unit, {X=WEEKS, empty='No merges', colors=colorOf, fmt=v=>nf.format(v), axis=v=>compact(v,2), floor=0, unrecorded=0}={}){
   const el=document.getElementById(id); const tip=document.createElement('div'); tip.className='tip'; tip.hidden=true;
-  const lg=document.getElementById('lg-'+id.slice(2));
+  const key=id.slice(2), lg=document.getElementById('lg-'+key), readout=document.getElementById('r-'+key);
   lg.innerHTML=series.map(s=>`<li><i style="background:${colors[s]}"></i>${s}</li>`).join('');
+  const n=X.n, idx=[...Array(n).keys()];
+  const totals=idx.map(i=>sum(series.map(s=>values[s][i])));
+  const all=sum(totals);
+  const total = i => i<unrecorded ? `${unit} not recorded` : `${fmt(totals[i])} ${unit}`;
+  const grp = X===WEEKS ? WEEKLY : group(); if(grp!==WEEKLY) groups.push(grp);
+  let W, m, band;
+  const view = {X, total, tipAt:null, paint};
+  grp.views.push(view);
+  function paint(){
+    const at=grp.hover??grp.pin;
+    el.querySelectorAll('.band').forEach((r,i)=>{
+      r.setAttribute('fill', i===at||i===grp.pin ? 'var(--ring)' : 'transparent');
+      r.setAttribute('stroke', i===grp.pin ? 'var(--ink-2)' : 'none');
+    });
+    if(readout) readout.textContent = at===null ? `All weeks · ${fmt(all)} ${unit}` : `${fmtD(D.weeks[at])} – ${fmtD(isoAdd(D.weeks[at],6))} · ${total(at)}`;
+    const i=view.tipAt;
+    if(i===null){ tip.hidden=true; return; }
+    const rows=series.filter(s=>values[s][i]>0).reverse();
+    tip.innerHTML=`<b>${X.tip(i)}</b>`+(rows.length?rows.map(s=>`<div class="row"><span><i style="background:${colors[s]}"></i>${s}</span><span>${fmt(values[s][i])}</span></div>`).join(''):`<div class="row"><span>${i<unrecorded?'Not recorded':empty}</span></div>`)+(i<unrecorded?'':`<div class="row tot"><span>Total ${unit}</span><span>${fmt(totals[i])}</span></div>`);
+    tip.hidden=false; const bx=el.getBoundingClientRect(); const px=(m.l+i*band+band/2)*(bx.width/W);
+    const tw=tip.offsetWidth; let left=px+12; if(left+tw>bx.width) left=px-tw-12; if(left<0) left=0; tip.style.left=left+'px'; tip.style.top='8px';
+  }
   function draw(){
-    const W=Math.max(320,el.clientWidth), narrow=W<560, H=narrow?240:300;
-    const m={l:44,r:8,t:10,b:28}, iw=W-m.l-m.r, ih=H-m.t-m.b, n=X.n, idx=[...Array(n).keys()];
-    const totals=idx.map(i=>sum(series.map(s=>values[s][i])));
+    W=Math.max(320,el.clientWidth); const narrow=W<560, H=narrow?240:300;
+    m={l:44,r:8,t:10,b:28}; const iw=W-m.l-m.r, ih=H-m.t-m.b;
     const ymax=niceMax(Math.max(floor,...totals)); const y=v=>m.t+ih-(v/ymax)*ih;
-    const band=iw/n, bw=Math.max(3,band*0.7), gap=2;
+    band=iw/n; const bw=Math.max(3,band*0.7), gap=2;
     let g='';
     for(const t of ticks(ymax)){ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--${t===0?'axis':'grid'})" stroke-width="1"/>`;
       g+=`<text x="${m.l-8}" y="${y(t)+4}" text-anchor="end">${axis(t)}</text>`; }
+    if(unrecorded){
+      const gw=unrecorded*band, cx=m.l+gw/2, cy=m.t+ih/2;
+      g+=`<pattern id="hatch-${key}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line y2="7" stroke="var(--axis)" stroke-width="2"/></pattern><rect x="${m.l}" y="${m.t}" width="${gw}" height="${ih}" fill="url(#hatch-${key})"/>`;
+      const words = gw>=80 ? ['Not recorded'] : gw>=48 ? ['Not','recorded'] : [];
+      g+=words.map((w,k)=>`<text class="gap-label" x="${cx}" y="${cy+(k-(words.length-1)/2)*13+4}" text-anchor="middle">${w}</text>`).join('');
+    }
+    idx.forEach(i=>{ g+=`<rect class="band" x="${m.l+i*band+.5}" y="${m.t}" width="${band-1}" height="${ih}" fill="transparent"/>`; });
     // Skip a label that would crowd the last one drawn, sized by its own length.
     let lastX=-99, lastW=0;
     X.labels().forEach((t,i)=>{ if(!t) return; const x=m.l+i*band+band/2, w=t.length*6.2; if(x-lastX<(w+lastW)/2+6) return; lastX=x; lastW=w; g+=`<text x="${x}" y="${H-8}" text-anchor="middle">${t}</text>`; });
@@ -238,24 +287,33 @@ function chart(id, values, series, unit, X=WEEKS, empty='No merges', colors=colo
     });
     el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stacked bars of ${unit} by repository">${g}</svg>`; el.appendChild(tip);
     el.querySelectorAll('.hit').forEach(r=>{
-      const show=ev=>{ const i=+r.dataset.i; const rows=series.filter(s=>values[s][i]>0).reverse();
-        tip.innerHTML=`<b>${X.tip(i)}</b>`+(rows.length?rows.map(s=>`<div class="row"><span><i style="background:${colors[s]}"></i>${s}</span><span>${fmt(values[s][i])}</span></div>`).join(''):`<div class="row"><span>${empty}</span></div>`)+`<div class="row tot"><span>Total ${unit}</span><span>${fmt(totals[i])}</span></div>`;
-        tip.hidden=false; const bx=el.getBoundingClientRect(); const px=(m.l+i*band+band/2)*(bx.width/W);
-        const tw=tip.offsetWidth; let left=px+12; if(left+tw>bx.width) left=px-tw-12; if(left<0) left=0; tip.style.left=left+'px'; tip.style.top='8px';
-        r.setAttribute('fill','var(--ring)'); };
-      r.addEventListener('mouseenter',show); r.addEventListener('click',show);
-      r.addEventListener('mouseleave',()=>{tip.hidden=true; r.setAttribute('fill','transparent');});
+      const i=+r.dataset.i;
+      r.addEventListener('pointerenter',e=>{ if(e.pointerType!=='mouse') return; grp.hover=i; tipOn(view,i); });
+      r.addEventListener('pointerleave',e=>{ if(e.pointerType!=='mouse') return; grp.hover=null; if(view.tipAt===i) tipOn(null,null); else sync(grp); });
+      r.addEventListener('click',()=>{
+        const off=grp.pin===i; grp.pin=off?null:i; grp.hover=null;
+        tipOn(off?null:view, off?null:i); announce(grp);
+      });
     });
+    paint();
   }
+  el.tabIndex=0; el.setAttribute('role','group');
+  el.setAttribute('aria-label',`${unit} chart. Left and right arrows select a ${X===WEEKS?'week':'size'}, Escape clears.`);
+  el.addEventListener('keydown',e=>{
+    const to={ArrowLeft:(grp.pin??n)-1, ArrowRight:(grp.pin??-1)+1, Home:0, End:n-1}[e.key];
+    if(to===undefined) return;
+    e.preventDefault(); grp.pin=Math.min(n-1,Math.max(0,to)); grp.hover=null; tipOn(view,grp.pin); announce(grp);
+  });
+  el.addEventListener('blur',()=>{ view.tipAt=null; paint(); });
   draw(); let t; addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(draw,100);});
   const tw=document.getElementById('t-'+id.slice(2));
   tw.innerHTML=`<table><thead><tr><th>${X.head}</th>${series.map(s=>`<th>${s}</th>`).join('')}<th>Total</th></tr></thead><tbody>`+
-    [...Array(X.n).keys()].map(i=>`<tr><td>${X.row(i)}</td>${series.map(s=>`<td>${values[s][i]?fmt(values[s][i]):'–'}</td>`).join('')}<td>${fmt(sum(series.map(s=>values[s][i])))}</td></tr>`).join('')+
+    idx.map(i=>`<tr><td>${X.row(i)}</td>${series.map(s=>`<td>${values[s][i]?fmt(values[s][i]):'–'}</td>`).join('')}<td>${i<unrecorded?'not recorded':fmt(totals[i])}</td></tr>`).join('')+
     `</tbody><tfoot><tr><th>Total</th>${series.map(s=>`<th>${fmt(sum(values[s]))}</th>`).join('')}<th>${fmt(sum(series.map(s=>sum(values[s]))))}</th></tr></tfoot></table>`;
 }
 chart('c-prs', D.prs, D.series, 'PRs');
 chart('c-add', D.adds, D.series, 'lines added');
-chart('c-size', D.sizes.prs, D.series, 'PRs', SIZES, 'No PRs this size');
+chart('c-size', D.sizes.prs, D.series, 'PRs', {X:SIZES, empty:'No PRs this size'});
 if (D.costs) {
   const C = D.costs, usd = v => '$' + new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
   document.getElementById('cost').hidden = false;
@@ -266,7 +324,9 @@ if (D.costs) {
       `<tr><td>${esc(o.repo)}<span>${fmtLong(o.date)}</span></td><td>${usd(o.usd)}</td><td>${esc(o.why)}</td></tr>`).join('');
   }
   document.getElementById('costNote').textContent = `${usd(C.total)} over ${nf.format(C.count)} cloud sessions in public repositories, counted in the week each session started. Estimated at list price, not a bill. Sessions with several repositories are stacked together.`;
+  const unrecorded = D.weeks.filter(w=>isoAdd(w,6)<C.from).length;
+  if (unrecorded) document.getElementById('costNote').textContent += ` Recording starts ${fmtLong(C.from)}; the shaded weeks before it aren’t zero.`;
   // The floor keeps the axis in whole dollars when every week is small.
-  chart('c-cost', C.usd, C.series, 'spent', WEEKS, 'No sessions recorded', C.colors ?? Object.fromEntries(C.series.map((s,i)=>[s,`var(--s${i+1})`])), usd, v=>'$'+compact(v,2), 10);
+  chart('c-cost', C.usd, C.series, 'spent', {empty:'No sessions recorded', colors:C.colors ?? Object.fromEntries(C.series.map((s,i)=>[s,`var(--s${i+1})`])), fmt:usd, axis:v=>'$'+compact(v,2), floor:10, unrecorded});
 }
 </script>
