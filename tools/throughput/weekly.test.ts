@@ -138,5 +138,6 @@ test("session costs add up per week, keep the window and fold the cheaper repos"
   assert.deepEqual(c.usd, { a: [0.3, 5], b: [0, 3], Other: [0, 1.5] });
   assert.equal(c.count, 6);
   assert.equal(c.total, 9.8);
+  assert.equal(c.from, "2026-12-01"); // the first record, even one before the window
   assert.deepEqual(c.outliers, [{ date: "2026-12-28", repo: "a", usd: 4000, why: "Huge" }]);
 });
