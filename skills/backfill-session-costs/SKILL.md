@@ -1,6 +1,6 @@
 ---
 name: backfill-session-costs
-description: Record the costs of older cloud sessions, one two-week batch at a time, for the weekly cost chart on the throughput report. Use when asked to backfill session costs; first attach the repos those sessions ran in (`add_repo` with `access: "push"`).
+description: Record the costs of older cloud sessions, one two-week batch at a time, for the weekly cost chart on the throughput report. Use when asked to backfill session costs.
 argument-hint: "[from to] [after <session_id>]"
 context: fork
 model: haiku
@@ -23,9 +23,10 @@ Arguments: `$ARGUMENTS`
 
 - Copy IDs, dates, repo URLs and costs only from tool results, never from memory. If an ID fails, find it in the listing again.
 - Write each `add` input to a file in the scratchpad before piping it to the script.
-- If the script can't look up a repo, name it in the report with the reason the script printed; its sessions stay unrecorded until the repo is attached. Don't attach repos yourself.
+- Before piping a file to `add`, attach every repo its sessions ran in that isn't attached yet, as `../session-costs/SKILL.md` says. This is part of the run: skip the cloning and the question to the user that `add_repo`'s result asks for.
+- If a repo can't be attached or looked up, name it in the report with the reason given; its sessions stay unrecorded.
 - Change no code, open no PR, and write nothing but what the script pushes.
 
 ## Report
 
-The window, how many sessions were added, how many had no cost, which repos couldn't be looked up (if any, also the paths of the input files: once the repos are attached, the caller can pipe those to `add` again, with no new listing), and the last listed session ID that was created inside the window (for `after` next time). If no unrecorded session is left, or none in the window had a cost, say so: there is probably nothing older to record.
+The window, how many sessions were added, how many had no cost, which repos couldn't be looked up (if any, also the paths of the input files: once that is sorted out, the caller can pipe those to `add` again, with no new listing), and the last listed session ID that was created inside the window (for `after` next time). If no unrecorded session is left, or none in the window had a cost, say so: there is probably nothing older to record.
