@@ -24,25 +24,25 @@ describe("tickOf", () => {
 });
 
 describe("due", () => {
-  test("Monday am: the dispatcher and dependency maintenance", () => {
-    assert.deepEqual(skills("2026-11-16T05:00Z"), ["dispatcher", "dependency-maintenance"]);
-    assert.equal(due(new Date("2026-11-16T05:00Z"), false).run[1].model, "sonnet");
+  test("Monday am: the dispatcher, session costs and dependency maintenance", () => {
+    assert.deepEqual(skills("2026-11-16T05:00Z"), ["dispatcher", "session-costs", "dependency-maintenance"]);
+    assert.equal(due(new Date("2026-11-16T05:00Z"), false).run[2].model, "sonnet");
   });
   test("dependency maintenance runs every other Monday, counted from EPOCH", () => {
-    for (const d of ["2026-11-16", "2026-11-30", "2026-12-14"]) assert.deepEqual(skills(`${d}T05:00Z`), ["dispatcher", "dependency-maintenance"], d);
-    for (const d of ["2026-11-23", "2026-12-07"]) assert.deepEqual(skills(`${d}T05:00Z`), ["dispatcher"], d);
+    for (const d of ["2026-11-16", "2026-11-30", "2026-12-14"]) assert.deepEqual(skills(`${d}T05:00Z`), ["dispatcher", "session-costs", "dependency-maintenance"], d);
+    for (const d of ["2026-11-23", "2026-12-07"]) assert.deepEqual(skills(`${d}T05:00Z`), ["dispatcher", "session-costs"], d);
   });
   test("every other week holds across a 53-week ISO year: 14 days apart, never back to back", () => {
     // ISO 2026 has 53 weeks, so odd/even week numbers would run on 2026-12-28 (W53) and 2027-01-04 (W1).
-    assert.deepEqual(skills("2026-12-28T05:00Z"), ["dispatcher", "dependency-maintenance"]);
-    assert.deepEqual(skills("2027-01-04T05:00Z"), ["dispatcher"]);
-    assert.deepEqual(skills("2027-01-11T05:00Z"), ["dispatcher", "dependency-maintenance"]);
+    assert.deepEqual(skills("2026-12-28T05:00Z"), ["dispatcher", "session-costs", "dependency-maintenance"]);
+    assert.deepEqual(skills("2027-01-04T05:00Z"), ["dispatcher", "session-costs"]);
+    assert.deepEqual(skills("2027-01-11T05:00Z"), ["dispatcher", "session-costs", "dependency-maintenance"]);
   });
   test("weeks before EPOCH count the same way", () => {
-    assert.deepEqual(skills("2026-11-02T05:00Z"), ["dispatcher", "dependency-maintenance"]);
-    assert.deepEqual(skills("2026-11-09T05:00Z"), ["dispatcher"]);
+    assert.deepEqual(skills("2026-11-02T05:00Z"), ["dispatcher", "session-costs", "dependency-maintenance"]);
+    assert.deepEqual(skills("2026-11-09T05:00Z"), ["dispatcher", "session-costs"]);
   });
-  test("other mornings: the dispatcher only", () => assert.deepEqual(skills("2026-11-17T05:02Z"), ["dispatcher"]));
+  test("other mornings: the dispatcher and session costs", () => assert.deepEqual(skills("2026-11-17T05:02Z"), ["dispatcher", "session-costs"]));
   test("Monday, Wednesday and Friday evenings: the dispatcher and the survey run", () => {
     for (const d of ["16", "18", "20"]) assert.deepEqual(skills(`2026-11-${d}T17:00Z`), ["dispatcher", "surveys"]);
   });
@@ -51,10 +51,10 @@ describe("due", () => {
   });
   test("paused: only the dispatcher runs, and the rest are held", () => {
     assert.deepEqual(skills("2026-11-16T05:00Z", true), ["dispatcher"]);
-    assert.deepEqual(due(new Date("2026-11-16T05:00Z"), true).held, ["dependency-maintenance"]);
+    assert.deepEqual(due(new Date("2026-11-16T05:00Z"), true).held, ["session-costs", "dependency-maintenance"]);
     assert.deepEqual(skills("2026-11-16T17:00Z", true), ["dispatcher"]);
     assert.deepEqual(due(new Date("2026-11-16T17:00Z"), true).held, ["surveys"]);
-    assert.deepEqual(due(new Date("2026-11-23T05:00Z"), true).held, [], "an off week holds nothing");
+    assert.deepEqual(due(new Date("2026-11-23T05:00Z"), true).held, ["session-costs"], "an off week holds no maintenance");
   });
   test("the day is the UTC day", () => assert.equal(due(new Date("2026-11-15T22:00-07:00"), false).day, "mon"));
 });

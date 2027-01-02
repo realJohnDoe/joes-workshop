@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { repoColor, seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
-import { build, halve, mondayOf, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
+import { build, halve, mondayOf, months, parseExcludes, parseLog, type Pr, weeklyCost } from "./weekly.ts";
 
 describe("parseLog", () => {
   test("reads squash merges and merge commits, and skips commits that name no PR", () => {
@@ -116,4 +116,25 @@ describe("repo colors", () => {
     assert.equal(colors["joes-workshop"], repoColor("o/joes-workshop"));
     assert.equal(new Set(Object.values(colors)).size, series.length);
   });
+});
+
+test("session costs add up per week, keep the window and fold the cheaper repos", () => {
+  const r = (repo: string, usd: number, date: string) => ({ key: "k", date, repo, usd });
+  const c = weeklyCost(
+    [
+      r("o/a", 0.1, "2026-12-21"),
+      r("o/a", 0.2, "2026-12-27"),
+      r("o/a", 5, "2026-12-28"),
+      r("o/b", 3, "2026-12-28"),
+      r("o/c", 1, "2026-12-28"),
+      r("several", 0.5, "2026-12-28"),
+      r("o/a", 9, "2026-12-01"),
+      { key: "left-out" },
+    ],
+    { since: "2026-12-21", until: "2027-01-02", top: 2 },
+  );
+  assert.deepEqual(c.series, ["a", "b", "Other"]);
+  assert.deepEqual(c.usd, { a: [0.3, 5], b: [0, 3], Other: [0, 1.5] });
+  assert.equal(c.count, 6);
+  assert.equal(c.total, 9.8);
 });
