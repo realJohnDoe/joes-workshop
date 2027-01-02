@@ -16,6 +16,7 @@ node tools/throughput/throughput.ts --out throughput.html
 | `--top` | `7` | repos with their own color |
 | `--exclude` | none | `owner/repo#N` or `repo#N`, comma-separated: more PRs to leave out of the lines chart for this run, on top of `exclude.txt` |
 | `--costs` | none | `sessions.json` from the `session-costs` branch: adds the chart of Claude session cost per week |
+| `--activity` | none | also write each repo's last merge date and PRs merged in the last 30 days to this JSON file |
 | `--cache` | `<tmp>/throughput-cache` | the partial clones, reused on later runs |
 
 It needs `gh` signed in and `git`. It prints the totals, the PRs it found no lines for, and the exclusions as JSON. The first run over six months of a busy repo takes several minutes; later runs fetch only what's new.
@@ -37,6 +38,8 @@ With `--costs`, the page also has a chart of the estimated cost of cloud session
 ## On the workshop board
 
 [`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the Board · Throughput switcher on both pages. Linked that way (`--back`), it wears the board's look: [`board.css`](../../skills/dispatcher/board/board.css) and `workshop.css` inlined, and each repo in the colour its chips have on the board ([`repo-colors.js`](../../skills/dispatcher/board/components/repo-colors.js)). Without `--back` it is a neutral page that follows light or dark mode. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache, unless the session costs changed.
+
+The same build writes `activity.json` (`--activity`), published next to the report. The [homepage](https://realjohndoe.github.io/) reads it to show each project's last merge and PRs merged in the last 30 days, so a change to its shape needs a change there too.
 
 ## Developing
 

@@ -4,6 +4,7 @@
 // Usage: node throughput.ts [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--out FILE]
 //          [--top N] [--exclude owner/repo#N,...] [--cache DIR]
 //          [--author LOGIN] [--public] [--back URL] [--costs FILE]
+//          [--activity FILE]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
 import { arg, flag, main, run } from "../../skills/_shared/cli.ts";
 import { api } from "../../skills/_shared/github.ts";
-import { build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr, weeklyCost } from "./weekly.ts";
+import { activity, build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr, weeklyCost } from "./weekly.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The search API allows 30 requests a minute.
@@ -94,6 +95,8 @@ main(() => {
   const prs = months(since, until)
     .flatMap(([a, b]) => search(a, b, who))
     .filter((pr) => !seen.has(`${pr.repo}#${pr.number}`) && seen.add(`${pr.repo}#${pr.number}`));
+  const activityFile = arg("--activity");
+  if (activityFile) writeFileSync(activityFile, JSON.stringify(activity(prs, Date.now())));
   const lines = new Map<string, Map<number, Lines>>();
   for (const repo of new Set(prs.map((p) => p.repo))) {
     try {
