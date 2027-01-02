@@ -21,13 +21,19 @@ export const keyOf = (id: string) => createHash("sha256").update(id).digest("hex
 export const repoOf = (url: string): string | undefined =>
   url.match(/github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/i)?.[1];
 
+// What GitHub says about a repo: its name as GitHub spells it if public, false if
+// private, undefined if it can't be looked up.
+export type Lookup = (repo: string) => string | false | undefined;
+
 // The record for a session, or undefined to try it again on a later run. The page is
 // public, so a session is published only when every one of its repos is.
-export const toRecord = (s: Session, isPublic: (repo: string) => boolean | undefined): Record_ | undefined => {
+export const toRecord = (s: Session, lookup: Lookup): Record_ | undefined => {
   const key = keyOf(s.id);
   const repos = [...new Set(s.repos.map((url) => repoOf(url) ?? url))];
-  const seen = repos.map(isPublic);
+  const seen = repos.map(lookup);
   if (seen.includes(false) || !repos.length || s.cost_usd === null) return { key };
   if (seen.includes(undefined)) return undefined;
-  return { key, date: s.created_at.slice(0, 10), repo: repos.length > 1 ? SEVERAL : repos[0], usd: Math.round(s.cost_usd * 100) / 100 };
+  // Source URLs differ in letter case, which would split one repo in the chart.
+  const names = [...new Set(seen as string[])];
+  return { key, date: s.created_at.slice(0, 10), repo: names.length > 1 ? SEVERAL : names[0], usd: Math.round(s.cost_usd * 100) / 100 };
 };

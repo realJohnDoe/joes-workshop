@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { arg, main, run } from "../../_shared/cli.ts";
 import { api } from "../../_shared/github.ts";
 import { attachedRepos } from "../../_shared/repos.ts";
-import { BRANCH, FILE, keyOf, type Record_, type Session, toRecord } from "./costs.ts";
+import { BRANCH, FILE, keyOf, type Lookup, type Record_, type Session, toRecord } from "./costs.ts";
 
 main(() => {
   const cmd = process.argv[2];
@@ -38,21 +38,25 @@ main(() => {
     return;
   }
 
-  const visibility = new Map<string, boolean | undefined>();
-  const isPublic = (repo: string) => {
-    if (!visibility.has(repo)) {
+  const found = new Map<string, ReturnType<Lookup>>();
+  const lookup: Lookup = (repo) => {
+    const id = repo.toLowerCase();
+    if (!found.has(id)) {
       try {
-        visibility.set(repo, api<{ private: boolean }>(`repos/${repo}`).private === false);
-      } catch {
-        console.error(`session-costs: can't look up ${repo}; its sessions are left for a later run`);
-        visibility.set(repo, undefined);
+        const r = api<{ private: boolean; full_name: string }>(`repos/${repo}`);
+        found.set(id, r.private === false && r.full_name);
+      } catch (e) {
+        // `gh` says why on stderr: usually that the repo isn't attached to the session.
+        const why = String((e as { stderr?: string }).stderr ?? "").match(/^gh: .*/m)?.[0] ?? (e as Error).message;
+        console.error(`session-costs: can't look up ${repo}; its sessions are left for a later run (${why})`);
+        found.set(id, undefined);
       }
     }
-    return visibility.get(repo);
+    return found.get(id);
   };
   let added = 0;
   for (const s of input as Session[]) {
-    const record = known.has(keyOf(s.id)) ? undefined : toRecord(s, isPublic);
+    const record = known.has(keyOf(s.id)) ? undefined : toRecord(s, lookup);
     if (!record) continue;
     records.push(record);
     known.add(record.key);
