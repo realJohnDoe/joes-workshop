@@ -13,8 +13,8 @@ export type Session = { id: string; created_at: string; repos: string[]; cost_us
 // the day it started, its repo ("several" when it had more than one, "none/No repo" when
 // it had none) and its cost.
 // A record marked by hand as an outlier holds its cost in `outlierUsd` in place of `usd`,
-// which leaves it out of the chart.
-export type Record_ = { key: string; date?: string; repo?: string; usd?: number; outlierUsd?: number };
+// which leaves it out of the chart, and says why in `outlierWhy`, which the page shows.
+export type Record_ = { key: string; date?: string; repo?: string; usd?: number; outlierUsd?: number; outlierWhy?: string };
 
 export const SEVERAL = "several";
 // Shaped like `owner/name`, since the chart labels a series by the part after the slash.

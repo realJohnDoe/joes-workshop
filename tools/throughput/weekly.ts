@@ -69,6 +69,7 @@ export type CostReport = {
   usd: Record<string, number[]>; // dollars per week, per series
   count: number;
   total: number;
+  outliers: { date: string; repo: string; usd: number; why: string }[]; // left off on purpose
 };
 
 // What the sessions that started in [since, until] cost, per Monday week, stacked by repo,
@@ -81,6 +82,11 @@ export const weeklyCost = (records: Record_[], opts: { since: string; until: str
       ? [{ name: r.repo === SEVERAL ? "Several repos" : r.repo.split("/")[1], week: Math.floor((day(r.date!) - day(first)) / (7 * DAY)), usd: r.usd }]
       : [],
   );
+  const outliers = records.flatMap((r) =>
+    r.outlierUsd !== undefined && r.date! >= opts.since && r.date! <= opts.until
+      ? [{ date: r.date!, repo: r.repo!.split("/")[1] ?? r.repo!, usd: r.outlierUsd, why: r.outlierWhy ?? "" }]
+      : [],
+  );
   const spent = new Map<string, number>();
   for (const s of shown) spent.set(s.name, (spent.get(s.name) ?? 0) + s.usd);
   const ranked = [...spent.keys()].sort((a, b) => spent.get(b)! - spent.get(a)! || a.localeCompare(b));
@@ -91,7 +97,7 @@ export const weeklyCost = (records: Record_[], opts: { since: string; until: str
   // Adding cents in floating point leaves long tails.
   const cents = (n: number) => Math.round(n * 100) / 100;
   for (const s of series) usd[s] = usd[s].map(cents);
-  return { series, usd, count: shown.length, total: cents(shown.reduce((t, s) => t + s.usd, 0)) };
+  return { series, usd, count: shown.length, total: cents(shown.reduce((t, s) => t + s.usd, 0)), outliers };
 };
 
 export type Report = {

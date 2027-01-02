@@ -127,6 +127,10 @@ __THEME__
   <p class="note" id="costNote"></p>
   <ul class="legend" id="lg-cost"></ul>
   <div class="chart" id="c-cost"></div>
+  <details id="outliers" hidden>
+    <summary id="outliersHead"></summary>
+    <div class="tablewrap"><table class="list"><thead><tr><th>Session</th><th>Cost</th><th>Why it’s left out</th></tr></thead><tbody id="outlierRows"></tbody></table></div>
+  </details>
   <details><summary>Show as table</summary><div class="tablewrap" id="t-cost"></div></details>
   </div>
 </section>
@@ -255,6 +259,12 @@ chart('c-size', D.sizes.prs, D.series, 'PRs', SIZES, 'No PRs this size');
 if (D.costs) {
   const C = D.costs, usd = v => '$' + new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
   document.getElementById('cost').hidden = false;
+  if (C.outliers.length) {
+    document.getElementById('outliers').hidden = false;
+    document.getElementById('outliersHead').textContent = `Left out of this chart on purpose: ${C.outliers.length} session${C.outliers.length>1?'s':''}, ${usd(C.outliers.reduce((t,o)=>t+o.usd,0))}`;
+    document.getElementById('outlierRows').innerHTML = [...C.outliers].sort((a,b)=>b.usd-a.usd).map(o=>
+      `<tr><td>${esc(o.repo)}<span>${fmtLong(o.date)}</span></td><td>${usd(o.usd)}</td><td>${esc(o.why)}</td></tr>`).join('');
+  }
   document.getElementById('costNote').textContent = `${usd(C.total)} over ${nf.format(C.count)} cloud sessions in public repositories, counted in the week each session started. Estimated at list price, not a bill. Sessions with several repositories are stacked together.`;
   // The floor keeps the axis in whole dollars when every week is small.
   chart('c-cost', C.usd, C.series, 'spent', WEEKS, 'No sessions recorded', C.colors ?? Object.fromEntries(C.series.map((s,i)=>[s,`var(--s${i+1})`])), usd, v=>'$'+compact(v,2), 10);
