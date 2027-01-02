@@ -110,15 +110,22 @@ main { max-width: 1080px; margin: 0 auto; }
 .home { max-width: 1080px; margin: 24px auto 0; color: var(--muted); font-size: 13px; }
 
 /* ---------- the switcher between the board and the throughput report ---------- */
-.pages { max-width: 1080px; margin: 14px auto 0; display: flex; gap: 8px; }
+.pages { max-width: 1080px; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .pages[hidden] { display: none; }
 .pages a {
   display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 6px;
   font: 600 14px var(--f-display); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
-  color: var(--holo); border: 1px solid var(--seam);
+  color: var(--holo); border: 1px solid var(--seam); white-space: nowrap;
 }
 .pages a:hover { background: var(--metal); }
 .pages a[aria-current] { color: var(--fg); background: var(--metal-hi); }
+.pages svg { width: 14px; height: 14px; margin-left: 8px; fill: currentColor; } /* leaves the site */
+/* All three on one row down to 360px; narrower wraps. */
+@media (max-width: 430px) {
+  .pages { gap: 6px; }
+  .pages a { padding: 0 10px; font-size: 13px; letter-spacing: .04em; }
+  .pages svg { margin-left: 6px; }
+}
 
 /* ---------- notices: paused, stale, load error ---------- */
 .notice {
