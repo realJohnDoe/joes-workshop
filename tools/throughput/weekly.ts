@@ -35,6 +35,19 @@ export const halve = ([a, b]: [string, string]): [string, string][] => {
   return [[a, mid], [isoDay(day(mid) + DAY), b]];
 };
 
+// Per repo, when its newest PR in `prs` merged and how many merged in the 30 days before
+// `now`. The homepage shows this on its project cards, reading activity.json by these names.
+export type Activity = { lastMerged: string; merged30: number };
+export const activity = (prs: Pr[], now: number): Record<string, Activity> => {
+  const out: Record<string, Activity> = {};
+  for (const { repo, mergedAt } of prs) {
+    const a = (out[repo] ??= { lastMerged: mergedAt, merged30: 0 });
+    if (Date.parse(mergedAt) > Date.parse(a.lastMerged)) a.lastMerged = mergedAt;
+    if (now - Date.parse(mergedAt) <= 30 * DAY) a.merged30++;
+  }
+  return out;
+};
+
 // Lines per PR number, from `git log --first-parent -m --format=@@%s --shortstat` on the
 // default branch. A squash merge's subject ends in "(#123)"; a merge commit's starts
 // "Merge pull request #123". Commits that name no PR are skipped.

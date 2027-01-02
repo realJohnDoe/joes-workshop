@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { repoColor, seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
-import { build, halve, mondayOf, months, parseExcludes, parseLog, type Pr, weeklyCost } from "./weekly.ts";
+import { activity, build, halve, mondayOf, months, parseExcludes, parseLog, type Pr, weeklyCost } from "./weekly.ts";
 
 describe("parseLog", () => {
   test("reads squash merges and merge commits, and skips commits that name no PR", () => {
@@ -140,4 +140,13 @@ test("session costs add up per week, keep the window and fold the cheaper repos"
   assert.equal(c.total, 9.8);
   assert.equal(c.from, "2026-12-01"); // the first record, even one before the window
   assert.deepEqual(c.outliers, [{ date: "2026-12-28", repo: "a", usd: 4000, why: "Huge" }]);
+});
+
+test("activity is each repo's newest merge and its merges in the last 30 days", () => {
+  const pr = (repo: string, mergedAt: string): Pr => ({ repo, number: 1, title: "t", mergedAt });
+  const prs = [pr("o/a", "2026-03-01T00:00:00Z"), pr("o/a", "2026-03-20T00:00:00Z"), pr("o/a", "2026-01-01T00:00:00Z"), pr("o/b", "2026-01-02T00:00:00Z")];
+  assert.deepEqual(activity(prs, Date.parse("2026-03-25T00:00:00Z")), {
+    "o/a": { lastMerged: "2026-03-20T00:00:00Z", merged30: 2 },
+    "o/b": { lastMerged: "2026-01-02T00:00:00Z", merged30: 0 },
+  });
 });

@@ -7,8 +7,9 @@
 # lives only in the Timetable routine.
 # See skills/dispatcher/SKILL.md, "Developing".
 #
-# The site also holds throughput.html (tools/throughput). It takes minutes to build, so
-# the day's first run builds it and the others reuse it from the Actions cache, until the
+# The site also holds throughput.html and activity.json (tools/throughput), the latter
+# for the homepage's project cards. They take minutes to build, so
+# the day's first run builds them and the others reuse them from the Actions cache, until the
 # session costs (the session-costs branch) change.
 #
 # Runs every half hour, which picks up changes in every workshop repo; on this repo's
@@ -97,7 +98,8 @@ jobs:
         run: |
           mkdir -p .throughput
           node tools/throughput/throughput.ts --author "$AUTHOR" --public --back ./ \
-            --cache .throughput/clones --out .throughput/throughput.html --costs session-costs.json
+            --cache .throughput/clones --out .throughput/throughput.html --costs session-costs.json \
+            --activity .throughput/activity.json
       # Saved only when the build worked, so a failed one is tried again next run.
       - if: steps.throughput.outcome == 'success'
         uses: actions/cache/save@v6
@@ -122,6 +124,7 @@ jobs:
           cp -r skills/dispatcher/board/. _site/
           jq .board plan.json > _site/board.json
           if [ -f .throughput/throughput.html ]; then cp .throughput/throughput.html _site/; fi
+          if [ -f .throughput/activity.json ]; then cp .throughput/activity.json _site/; fi
           # Skip the deploy when only the build time changed, unless the page or the
           # throughput report changed or someone asked for it. A live board that can't be read counts as changed.
           live=$(curl -fsS "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)board.json" || echo '{}')
