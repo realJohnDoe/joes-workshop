@@ -549,7 +549,7 @@
 {"key":"22463f25de86f005","date":"2026-09-22","repo":"realJohnDoe/realJohnDoe.github.io","usd":8.7},
 {"key":"8a9b47416adc5074","date":"2026-09-22","repo":"several","usd":19.09},
 {"key":"542f75813c420eb8","date":"2026-09-21","repo":"realJohnDoe/meridian","usd":28.03},
-{"key":"ea4af87d1200b66c","date":"2026-09-21","repo":"realJohnDoe/meridian","usd":4072.62},
+{"key":"ea4af87d1200b66c","date":"2026-09-21","repo":"realJohnDoe/meridian","outlierUsd":4072.62},
 {"key":"68ea9ebd1f7b58f7","date":"2026-09-18","repo":"realJohnDoe/rentenluecke","usd":2.05},
 {"key":"87ec598d19c4ad15","date":"2026-09-18","repo":"realJohnDoe/meridian","usd":4.03},
 {"key":"5286158042116927","date":"2026-09-18","repo":"realJohnDoe/meridian","usd":117.32},
