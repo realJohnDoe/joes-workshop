@@ -30,4 +30,5 @@ jobs:
       - name: actionlint
         run: |
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
-          ./actionlint -color
+          # 1.7.12 predates `concurrency.queue`, which GitHub added in May 2026.
+          ./actionlint -color -ignore 'unexpected key "queue" for "concurrency"'
