@@ -15,7 +15,7 @@ node tools/throughput/throughput.ts --out throughput.html
 | `--back` | none | where the page's "Workshop board" link goes; with it the page takes the board's look |
 | `--top` | `7` | repos with their own color |
 | `--exclude` | none | `owner/repo#N` or `repo#N`, comma-separated: more PRs to leave out of the lines chart for this run, on top of `exclude.txt` |
-| `--costs` | none | `sessions.json` from the `session-costs` branch: adds the histogram of cost per Claude session |
+| `--costs` | none | `sessions.json` from the `session-costs` branch: adds the chart of Claude session cost per week |
 | `--cache` | `<tmp>/throughput-cache` | the partial clones, reused on later runs |
 
 It needs `gh` signed in and `git`. It prints the totals, the PRs it found no lines for, and the exclusions as JSON. The first run over six months of a busy repo takes several minutes; later runs fetch only what's new.
@@ -32,7 +32,7 @@ Check the lines chart before sharing it: one huge bar usually means a bulk PR (v
 
 ## Session costs
 
-With `--costs`, the page also has a histogram of cloud sessions by estimated cost, stacked by repo. The [`session-costs`](../../skills/session-costs/SKILL.md) skill records them daily, for sessions in public repos only.
+With `--costs`, the page also has a chart of the estimated cost of cloud sessions per week, stacked by repo. A session counts in the week it started. The [`session-costs`](../../skills/session-costs/SKILL.md) skill records them daily, for sessions in public repos only.
 
 ## On the workshop board
 

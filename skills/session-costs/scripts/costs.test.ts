@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { costHistogram, keyOf, toRecord, type Session } from "./costs.ts";
+import { keyOf, toRecord, type Session } from "./costs.ts";
 
 const session = (repos: string[], cost_usd: number | null = 0.304): Session => ({
   id: "session_1",
@@ -25,17 +25,4 @@ test("a private repo, no repo or no cost leaves only the key", () => {
 
 test("a repo that can't be looked up is tried again later", () => {
   assert.equal(toRecord(session(["o/unknown"]), isPublic), undefined);
-});
-
-test("the histogram bins by cost, keeps the window and folds the smaller repos", () => {
-  const r = (repo: string, usd: number, date = "2027-01-01") => ({ key: "k", date, repo, usd });
-  const h = costHistogram(
-    [r("o/a", 0.1), r("o/a", 0.25), r("o/b", 30), r("o/c", 1), r("several", 3), r("o/a", 9, "2026-01-01"), { key: "left-out" }],
-    { since: "2026-07-01", until: "2027-01-02", top: 2 },
-  );
-  assert.deepEqual(h.series, ["a", "b", "Other"]);
-  assert.deepEqual(h.sessions.a, [1, 1, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(h.sessions.b, [0, 0, 0, 0, 0, 0, 0, 1]);
-  assert.deepEqual(h.sessions.Other, [0, 0, 0, 1, 1, 0, 0, 0]);
-  assert.equal(h.count, 5);
 });

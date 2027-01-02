@@ -1,11 +1,11 @@
 ---
 name: session-costs
-description: Record what each finished cloud session cost, per repo, for the cost histogram on the throughput report. Use when the `timetable` skill starts it, or when asked to record or backfill session costs.
+description: Record what each finished cloud session cost, per repo, for the weekly cost chart on the throughput report. Use when the `timetable` skill starts it, or when asked to record or backfill session costs.
 ---
 
 # Session costs
 
-The [throughput report](https://realjohndoe.github.io/joes-workshop/throughput.html) shows a histogram of cost per cloud session, stacked by repo. Its build runs in GitHub Actions, which can't read sessions, so this skill records them on the `session-costs` branch of the home repo (`realJohnDoe/joes-workshop`), in `sessions.json`.
+The [throughput report](https://realjohndoe.github.io/joes-workshop/throughput.html) shows what cloud sessions cost per week, stacked by repo. Its build runs in GitHub Actions, which can't read sessions, so this skill records them on the `session-costs` branch of the home repo (`realJohnDoe/joes-workshop`), in `sessions.json`.
 
 That branch is public. The script publishes a session's start day, repo and cost only when all its repos are public, and never its ID or title. Write the records only with the script, and push to no other branch.
 

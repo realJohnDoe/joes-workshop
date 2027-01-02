@@ -1,6 +1,8 @@
 // The pure part of the throughput report: reading line counts out of `git log`, and
 // binning merged PRs into weeks stacked by repo. No I/O, so the tests cover it directly.
 
+import { type Record_, SEVERAL } from "../../skills/session-costs/scripts/costs.ts";
+
 export type Pr = { repo: string; number: number; title: string; mergedAt: string };
 export type Lines = { added: number; deleted: number };
 
@@ -61,6 +63,36 @@ export const parseLog = (log: string): Map<number, Lines> => {
 // Lower edges of the PR size histogram's bins, in lines added; the last bin is open-ended.
 // They widen as sizes grow, since PR sizes span several orders of magnitude.
 export const SIZE_BINS = [0, 10, 50, 100, 250, 500, 1000, 2500];
+
+export type CostReport = {
+  series: string[]; // repo names, most expensive first, then "Other" when any are folded
+  usd: Record<string, number[]>; // dollars per week, per series
+  count: number;
+  total: number;
+};
+
+// What the sessions that started in [since, until] cost, per Monday week, stacked by repo,
+// with every repo past the `top` most expensive folded into "Other", as in the PR charts.
+export const weeklyCost = (records: Record_[], opts: { since: string; until: string; top: number }): CostReport => {
+  const first = mondayOf(opts.since);
+  const weeks = Math.floor((day(opts.until) - day(first)) / (7 * DAY)) + 1;
+  const shown = records.flatMap((r) =>
+    r.repo !== undefined && r.usd !== undefined && r.date! >= opts.since && r.date! <= opts.until
+      ? [{ name: r.repo === SEVERAL ? "Several repos" : r.repo.split("/")[1], week: Math.floor((day(r.date!) - day(first)) / (7 * DAY)), usd: r.usd }]
+      : [],
+  );
+  const spent = new Map<string, number>();
+  for (const s of shown) spent.set(s.name, (spent.get(s.name) ?? 0) + s.usd);
+  const ranked = [...spent.keys()].sort((a, b) => spent.get(b)! - spent.get(a)! || a.localeCompare(b));
+  const keep = ranked.length > opts.top + 1 ? ranked.slice(0, opts.top) : ranked;
+  const series = keep.length < ranked.length ? [...keep, "Other"] : keep;
+  const usd = Object.fromEntries(series.map((s) => [s, Array<number>(weeks).fill(0)]));
+  for (const s of shown) usd[keep.includes(s.name) ? s.name : "Other"][s.week] += s.usd;
+  // Adding cents in floating point leaves long tails.
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  for (const s of series) usd[s] = usd[s].map(cents);
+  return { series, usd, count: shown.length, total: cents(shown.reduce((t, s) => t + s.usd, 0)) };
+};
 
 export type Report = {
   since: string;

@@ -9,10 +9,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
-import { costHistogram } from "../../skills/session-costs/scripts/costs.ts";
 import { arg, flag, main, run } from "../../skills/_shared/cli.ts";
 import { api } from "../../skills/_shared/github.ts";
-import { build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
+import { build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr, weeklyCost } from "./weekly.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The search API allows 30 requests a minute.
@@ -128,7 +127,7 @@ main(() => {
   const costsFile = arg("--costs");
   const costs =
     costsFile && existsSync(costsFile)
-      ? costHistogram(JSON.parse(readFileSync(costsFile, "utf8")), { since, until, top })
+      ? weeklyCost(JSON.parse(readFileSync(costsFile, "utf8")), { since, until, top })
       : undefined;
   const data = {
     ...report,
