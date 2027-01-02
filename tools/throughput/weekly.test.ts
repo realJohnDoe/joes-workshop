@@ -130,6 +130,7 @@ test("session costs add up per week, keep the window and fold the cheaper repos"
       r("several", 0.5, "2026-12-28"),
       r("o/a", 9, "2026-12-01"),
       { key: "left-out" },
+      { key: "k", date: "2026-12-28", repo: "o/a", outlierUsd: 4000, outlierWhy: "Huge" },
     ],
     { since: "2026-12-21", until: "2027-01-02", top: 2 },
   );
@@ -137,4 +138,5 @@ test("session costs add up per week, keep the window and fold the cheaper repos"
   assert.deepEqual(c.usd, { a: [0.3, 5], b: [0, 3], Other: [0, 1.5] });
   assert.equal(c.count, 6);
   assert.equal(c.total, 9.8);
+  assert.deepEqual(c.outliers, [{ date: "2026-12-28", repo: "a", usd: 4000, why: "Huge" }]);
 });

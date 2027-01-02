@@ -32,7 +32,7 @@ Check the lines chart before sharing it: one huge bar usually means a bulk PR (v
 
 ## Session costs
 
-With `--costs`, the page also has a chart of the estimated cost of cloud sessions per week, stacked by repo. A session counts in the week it started. The [`session-costs`](../../skills/session-costs/SKILL.md) skill records them daily, for sessions in public repos only.
+With `--costs`, the page also has a chart of the estimated cost of cloud sessions per week, stacked by repo. A session counts in the week it started. The [`session-costs`](../../skills/session-costs/SKILL.md) skill records them daily, for sessions in public repos and sessions with no repo. To leave an outlier off the chart, rename its `usd` to `outlierUsd` in `sessions.json` and give the reason in `outlierWhy`; the page lists it under the chart.
 
 ## On the workshop board
 
