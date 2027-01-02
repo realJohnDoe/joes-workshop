@@ -109,6 +109,17 @@ h1, h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
 main { max-width: 1080px; margin: 0 auto; }
 .home { max-width: 1080px; margin: 24px auto 0; color: var(--muted); font-size: 13px; }
 
+/* ---------- the switcher between the board and the throughput report ---------- */
+.pages { max-width: 1080px; margin: 14px auto 0; display: flex; gap: 8px; }
+.pages[hidden] { display: none; }
+.pages a {
+  display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 6px;
+  font: 600 14px var(--f-display); letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+  color: var(--holo); border: 1px solid var(--seam);
+}
+.pages a:hover { background: var(--metal); }
+.pages a[aria-current] { color: var(--fg); background: var(--metal-hi); }
+
 /* ---------- notices: paused, stale, load error ---------- */
 .notice {
   margin: 18px 0 0; padding: 10px 14px; border-radius: 6px;
@@ -129,7 +140,8 @@ main { max-width: 1080px; margin: 0 auto; }
   font: 12px var(--f-mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase;
 }
 .status b { color: var(--fg); font-weight: 600; }
-.status a { color: var(--holo); }
+.status a { display: inline-block; padding: 4px 0; margin: -4px 0; color: var(--holo); }
+.status a:focus-visible { outline-offset: -1px; } /* .items clips what sticks out */
 /* Each item stays on one line, with a seam in the gap before it. The seam before the first
    item on each line falls left of the items box, which clips it. */
 .status .items { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; overflow: hidden; }
@@ -138,7 +150,7 @@ main { max-width: 1080px; margin: 0 auto; }
   content: ""; position: absolute; left: -10px; top: 50%; width: 1px; height: 14px;
   margin-top: -7px; background: var(--seam);
 }
-.status [class^="m-"], .status [class^="m-"] b { color: var(--c); } /* a stage's count in its colour */
+.status [class^="m-"], .status [class^="m-"] b, .status [class^="m-"] a { color: var(--c); } /* a stage's count in its colour */
 
 /* ---------- stage modules ---------- */
 .line { display: grid; gap: 22px; }

@@ -9,7 +9,7 @@
   color-scheme: dark;
 }
 main { padding: 24px 0 0; gap: 22px; }
-#back { color: var(--holo); font: 12px var(--f-mono); letter-spacing: .04em; text-transform: uppercase; }
+.pages { margin: 4px 0; }
 #eyebrow { display: none; } /* the window moves into the status strip */
 h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 700; letter-spacing: .03em; }
 p { color: var(--muted); }
