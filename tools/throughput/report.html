@@ -33,6 +33,7 @@ p{margin:0;max-width:68ch;color:var(--ink-2)}
 .tile .v{font-size:26px;font-weight:620;font-variant-numeric:tabular-nums}
 .tile .l{font-size:13px;color:var(--muted)}
 section.panel{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+section.panel[hidden]{display:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-2);list-style:none;margin:0;padding:0}
 .legend li{display:flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
@@ -122,6 +123,16 @@ __THEME__
   </div>
 </section>
 
+<section class="panel module" aria-labelledby="h-cost" id="cost" hidden>
+  <div class="module-head"><h2 id="h-cost">Cost per Claude session</h2></div>
+  <div class="body">
+  <p class="note" id="costNote"></p>
+  <ul class="legend" id="lg-cost"></ul>
+  <div class="chart" id="c-cost"></div>
+  <details><summary>Show as table</summary><div class="tablewrap" id="t-cost"></div></details>
+  </div>
+</section>
+
 <footer><p>Source: GitHub search (<code>is:pr author:… is:merged</code>) for PR counts. Lines added come from the insertions in each PR’s merge or squash commit on the default branch, which matches GitHub’s “additions” for squash merges. PRs without a matching commit count in the PR chart only. Generated <span id="generated"></span>.</p></footer>
 </main>
 
@@ -196,10 +207,10 @@ const SIZES = {
 };
 function isoAdd(iso,days){ return new Date(Date.parse(iso+'T00:00:00Z')+days*864e5).toISOString().slice(0,10); }
 
-function chart(id, values, series, unit, X=WEEKS, empty='No merges'){
+function chart(id, values, series, unit, X=WEEKS, empty='No merges', colors=colorOf){
   const el=document.getElementById(id); const tip=document.createElement('div'); tip.className='tip'; tip.hidden=true;
   const lg=document.getElementById('lg-'+id.slice(2));
-  lg.innerHTML=series.map(s=>`<li><i style="background:${colorOf[s]}"></i>${s}</li>`).join('');
+  lg.innerHTML=series.map(s=>`<li><i style="background:${colors[s]}"></i>${s}</li>`).join('');
   function draw(){
     const W=Math.max(320,el.clientWidth), narrow=W<560, H=narrow?240:300;
     const m={l:44,r:8,t:10,b:28}, iw=W-m.l-m.r, ih=H-m.t-m.b, n=X.n, idx=[...Array(n).keys()];
@@ -218,14 +229,14 @@ function chart(id, values, series, unit, X=WEEKS, empty='No merges'){
         let top=y1, h=y0-y1; if(k>0){h-=gap;} if(h<1) h=1;
         const r=(k===segs.length-1)?Math.min(4,bw/2,h):0;
         const yb=y0-(k>0?gap:0);
-        g+= r? `<path d="M${x},${yb} V${top+r} Q${x},${top} ${x+r},${top} H${x+bw-r} Q${x+bw},${top} ${x+bw},${top+r} V${yb} Z" fill="${colorOf[s]}"/>`
-             : `<rect x="${x}" y="${top}" width="${bw}" height="${h}" fill="${colorOf[s]}"/>`; });
+        g+= r? `<path d="M${x},${yb} V${top+r} Q${x},${top} ${x+r},${top} H${x+bw-r} Q${x+bw},${top} ${x+bw},${top+r} V${yb} Z" fill="${colors[s]}"/>`
+             : `<rect x="${x}" y="${top}" width="${bw}" height="${h}" fill="${colors[s]}"/>`; });
       g+=`<rect class="hit" data-i="${i}" x="${m.l+i*band}" y="${m.t}" width="${band}" height="${ih}" fill="transparent"/>`;
     });
     el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stacked bars of ${unit} by repository">${g}</svg>`; el.appendChild(tip);
     el.querySelectorAll('.hit').forEach(r=>{
       const show=ev=>{ const i=+r.dataset.i; const rows=series.filter(s=>values[s][i]>0).reverse();
-        tip.innerHTML=`<b>${X.tip(i)}</b>`+(rows.length?rows.map(s=>`<div class="row"><span><i style="background:${colorOf[s]}"></i>${s}</span><span>${nf.format(values[s][i])}</span></div>`).join(''):`<div class="row"><span>${empty}</span></div>`)+`<div class="row tot"><span>Total ${unit}</span><span>${nf.format(totals[i])}</span></div>`;
+        tip.innerHTML=`<b>${X.tip(i)}</b>`+(rows.length?rows.map(s=>`<div class="row"><span><i style="background:${colors[s]}"></i>${s}</span><span>${nf.format(values[s][i])}</span></div>`).join(''):`<div class="row"><span>${empty}</span></div>`)+`<div class="row tot"><span>Total ${unit}</span><span>${nf.format(totals[i])}</span></div>`;
         tip.hidden=false; const bx=el.getBoundingClientRect(); const px=(m.l+i*band+band/2)*(bx.width/W);
         const tw=tip.offsetWidth; let left=px+12; if(left+tw>bx.width) left=px-tw-12; if(left<0) left=0; tip.style.left=left+'px'; tip.style.top='8px';
         r.setAttribute('fill','var(--ring)'); };
@@ -242,4 +253,16 @@ function chart(id, values, series, unit, X=WEEKS, empty='No merges'){
 chart('c-prs', D.prs, D.series, 'PRs');
 chart('c-add', D.adds, D.series, 'lines added');
 chart('c-size', D.sizes.prs, D.series, 'PRs', SIZES, 'No PRs this size');
+if (D.costs) {
+  const C = D.costs, b = C.bins, usd = v => '$' + nf.format(v);
+  const COSTS = {
+    n: b.length, head: 'Cost',
+    row: i => i===b.length-1 ? `${usd(b[i])} and up` : `${usd(b[i])} to under ${usd(b[i+1])}`,
+    tip: i => COSTS.row(i),
+    labels: () => b.map((lo,i)=> i===0 ? `<${usd(b[1])}` : i===b.length-1 ? `${usd(lo)}+` : `${usd(lo)}–${b[i+1]}`),
+  };
+  document.getElementById('cost').hidden = false;
+  document.getElementById('costNote').textContent = `${nf.format(C.count)} cloud sessions in public repositories, ${usd(Math.round(C.usd))} in total, by estimated list-price cost (not a bill). Sessions with several repositories are stacked together.`;
+  chart('c-cost', C.sessions, C.series, 'sessions', COSTS, 'No sessions at this cost', C.colors ?? Object.fromEntries(C.series.map((s,i)=>[s,`var(--s${i+1})`])));
+}
 </script>

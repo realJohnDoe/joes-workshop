@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Keeps the session cost records on the home repo's `session-costs` branch. The records
+// come from the session tools, which only Claude can call. See ../SKILL.md.
+// Usage: node collect.ts new --home owner/repo   < ["session_…", …]   prints the IDs with no record
+//        node collect.ts add --home owner/repo   < [Session, …]       records them and pushes
+import { readFileSync } from "node:fs";
+import { arg, main, run } from "../../_shared/cli.ts";
+import { api } from "../../_shared/github.ts";
+import { attachedRepos } from "../../_shared/repos.ts";
+import { BRANCH, FILE, keyOf, type Record_, type Session, toRecord } from "./costs.ts";
+
+main(() => {
+  const cmd = process.argv[2];
+  const home = arg("--home");
+  if ((cmd !== "new" && cmd !== "add") || !home) throw new Error("usage: collect.ts new|add --home owner/repo < JSON");
+  const clone = attachedRepos().repos.find((r) => r.repo.toLowerCase() === home.toLowerCase());
+  if (!clone) throw new Error(`${home} is not checked out: attach it to the session.`);
+  const git = (args: string[], input?: string) => run("git", ["-C", clone.path, ...args], input).trim();
+
+  // The branch holds one file and starts with the first record.
+  const exists = git(["ls-remote", "--heads", "origin", BRANCH]) !== "";
+  if (exists) git(["fetch", "--quiet", "origin", BRANCH]);
+  const parent = exists ? git(["rev-parse", "FETCH_HEAD"]) : undefined;
+  const records: Record_[] = parent ? JSON.parse(git(["show", `${parent}:${FILE}`])) : [];
+  const known = new Set(records.map((r) => r.key));
+  const input = JSON.parse(readFileSync(0, "utf8"));
+
+  if (cmd === "new") {
+    console.log(JSON.stringify((input as string[]).filter((id) => !known.has(keyOf(id)))));
+    return;
+  }
+
+  const visibility = new Map<string, boolean | undefined>();
+  const isPublic = (repo: string) => {
+    if (!visibility.has(repo)) {
+      try {
+        visibility.set(repo, api<{ private: boolean }>(`repos/${repo}`).private === false);
+      } catch {
+        console.error(`session-costs: can't look up ${repo}; its sessions are left for a later run`);
+        visibility.set(repo, undefined);
+      }
+    }
+    return visibility.get(repo);
+  };
+  let added = 0;
+  for (const s of input as Session[]) {
+    const record = known.has(keyOf(s.id)) ? undefined : toRecord(s, isPublic);
+    if (!record) continue;
+    records.push(record);
+    known.add(record.key);
+    added++;
+  }
+  if (added) {
+    const blob = git(["hash-object", "-w", "--stdin"], records.map((r) => JSON.stringify(r)).join(",\n").replace(/^/, "[\n") + "\n]\n");
+    const tree = git(["mktree"], `100644 blob ${blob}\t${FILE}\n`);
+    const commit = git(["commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", `Record ${added} session costs`]);
+    git(["push", "--quiet", "origin", `${commit}:refs/heads/${BRANCH}`]);
+  }
+  console.log(JSON.stringify({ added, total: records.length, shown: records.filter((r) => r.repo).length }));
+});

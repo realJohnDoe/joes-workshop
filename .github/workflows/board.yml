@@ -8,7 +8,8 @@
 # See skills/dispatcher/SKILL.md, "Developing".
 #
 # The site also holds throughput.html (tools/throughput). It takes minutes to build, so
-# the day's first run builds it and the others reuse it from the Actions cache.
+# the day's first run builds it and the others reuse it from the Actions cache, until the
+# session costs (the session-costs branch) change.
 #
 # Runs every half hour, which picks up changes in every workshop repo; on this repo's
 # issue and PR changes and finished test runs, which show at once; when main changes the
@@ -72,12 +73,18 @@ jobs:
       - name: Date the throughput report
         id: day
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      # Written by the `session-costs` skill; there is no branch until its first run.
+      - name: Fetch the session costs
+        run: |
+          if git fetch --depth=1 origin session-costs; then
+            git show FETCH_HEAD:sessions.json > session-costs.json
+          fi
       - name: Restore the throughput report and its clones
         id: cache
         uses: actions/cache/restore@v6
         with:
           path: .throughput
-          key: throughput-${{ steps.day.outputs.day }}-${{ hashFiles('tools/throughput/**', 'skills/dispatcher/board/board.css', 'skills/dispatcher/board/components/repo-colors.js') }}
+          key: throughput-${{ steps.day.outputs.day }}-${{ hashFiles('tools/throughput/**', 'skills/dispatcher/board/board.css', 'skills/dispatcher/board/components/repo-colors.js', 'skills/session-costs/scripts/costs.ts', 'session-costs.json') }}
           restore-keys: throughput-
       # A failure leaves the last report in place and the board still deploys.
       - name: Build the throughput report
@@ -90,7 +97,7 @@ jobs:
         run: |
           mkdir -p .throughput
           node tools/throughput/throughput.ts --author "$AUTHOR" --public --back ./ \
-            --cache .throughput/clones --out .throughput/throughput.html
+            --cache .throughput/clones --out .throughput/throughput.html --costs session-costs.json
       # Saved only when the build worked, so a failed one is tried again next run.
       - if: steps.throughput.outcome == 'success'
         uses: actions/cache/save@v6

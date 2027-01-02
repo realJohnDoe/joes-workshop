@@ -15,6 +15,7 @@ node tools/throughput/throughput.ts --out throughput.html
 | `--back` | none | where the page's "Workshop board" link goes; with it the page takes the board's look |
 | `--top` | `7` | repos with their own color |
 | `--exclude` | none | `owner/repo#N` or `repo#N`, comma-separated: more PRs to leave out of the lines chart for this run, on top of `exclude.txt` |
+| `--costs` | none | `sessions.json` from the `session-costs` branch: adds the histogram of cost per Claude session |
 | `--cache` | `<tmp>/throughput-cache` | the partial clones, reused on later runs |
 
 It needs `gh` signed in and `git`. It prints the totals, the PRs it found no lines for, and the exclusions as JSON. The first run over six months of a busy repo takes several minutes; later runs fetch only what's new.
@@ -29,9 +30,13 @@ Check the lines chart before sharing it: one huge bar usually means a bulk PR (v
 - **Lines:** search doesn't return line counts, and asking the pulls API for each PR needs access to every repo, so the script reads git history instead. It fetches each repo's default branch back to the window's start, plus one commit so the oldest one has a parent to compare with, into a partial bare clone (commits and trees, no file contents up front), then takes each PR's squash commit (`... (#N)`) or merge commit (`Merge pull request #N`) and counts its insertions against the first parent. For squash merges this matches GitHub's "additions".
 - **Missing lines:** a PR merged into another branch has no such commit on the default branch, and a repo `git` can't fetch has none at all. Those PRs still count in the PR chart (but not the size histogram, which also leaves out excluded PRs), and the page says how many there are per repo.
 
+## Session costs
+
+With `--costs`, the page also has a histogram of cloud sessions by estimated cost, stacked by repo. The [`session-costs`](../../skills/session-costs/SKILL.md) skill records them daily, for sessions in public repos only.
+
 ## On the workshop board
 
-[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the board's status strip. Linked that way (`--back`), it wears the board's look: [`board.css`](../../skills/dispatcher/board/board.css) and `workshop.css` inlined, and each repo in the colour its chips have on the board ([`repo-colors.js`](../../skills/dispatcher/board/components/repo-colors.js)). Without `--back` it is a neutral page that follows light or dark mode. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache.
+[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the board's status strip. Linked that way (`--back`), it wears the board's look: [`board.css`](../../skills/dispatcher/board/board.css) and `workshop.css` inlined, and each repo in the colour its chips have on the board ([`repo-colors.js`](../../skills/dispatcher/board/components/repo-colors.js)). Without `--back` it is a neutral page that follows light or dark mode. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache, unless the session costs changed.
 
 ## Developing
 

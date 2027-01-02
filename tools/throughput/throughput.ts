@@ -3,12 +3,13 @@
 // stacked by repo, as one HTML page. See README.md.
 // Usage: node throughput.ts [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--out FILE]
 //          [--top N] [--exclude owner/repo#N,...] [--cache DIR]
-//          [--author LOGIN] [--public] [--back URL]
+//          [--author LOGIN] [--public] [--back URL] [--costs FILE]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seriesColors } from "../../skills/dispatcher/board/components/repo-colors.js";
+import { costHistogram } from "../../skills/session-costs/scripts/costs.ts";
 import { arg, flag, main, run } from "../../skills/_shared/cli.ts";
 import { api } from "../../skills/_shared/github.ts";
 import { build, halve, isoDay, type Lines, months, parseExcludes, parseLog, type Pr } from "./weekly.ts";
@@ -123,7 +124,20 @@ main(() => {
         `<style>${read("workshop.css")}</style>`,
       ].join("\n")
     : "";
-  const data = { ...report, generated: isoDay(Date.now()), public: publicOnly, back, colors: back ? seriesColors(report.series) : undefined };
+  // Session costs, as the `session-costs` skill records them.
+  const costsFile = arg("--costs");
+  const costs =
+    costsFile && existsSync(costsFile)
+      ? costHistogram(JSON.parse(readFileSync(costsFile, "utf8")), { since, until, top })
+      : undefined;
+  const data = {
+    ...report,
+    generated: isoDay(Date.now()),
+    public: publicOnly,
+    back,
+    colors: back ? seriesColors(report.series) : undefined,
+    costs: costs?.count ? { ...costs, colors: back ? seriesColors(costs.series) : undefined } : undefined,
+  };
   const page = read("report.html")
     .replace("__THEME__", () => theme)
     // `<` is escaped so a PR title can't close the page's script element.
