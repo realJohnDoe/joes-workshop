@@ -21,10 +21,18 @@ test("one repo spelled two ways counts once, as GitHub spells it", () => {
   assert.equal(toRecord(session(["o/A", "o/a"]), isPublic)!.repo, "o/a");
 });
 
-test("a private repo, no repo or no cost leaves only the key", () => {
-  for (const s of [session(["o/a", "o/secret"]), session([]), session(["o/a"], null)])
+test("a private repo or no cost leaves only the key", () => {
+  for (const s of [session(["o/a", "o/secret"]), session([], null), session(["o/a"], null)])
     assert.deepEqual(toRecord(s, isPublic), { key });
   assert.deepEqual(toRecord(session(["o/unknown", "o/secret"]), isPublic), { key });
+});
+
+test("a session with no repo is its own category", () => {
+  assert.deepEqual(toRecord(session([]), isPublic), { key, date: "2027-01-01", repo: "none/No repo", usd: 0.3 });
+});
+
+test("a renamed repo counts under its new name", () => {
+  assert.equal(toRecord(session(["realJohnDoe/agent-skills"]), isPublic)!.repo, "realjohndoe/joes-workshop");
 });
 
 test("a repo that can't be looked up is tried again later", () => {
