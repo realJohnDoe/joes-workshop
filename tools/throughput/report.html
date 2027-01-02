@@ -25,7 +25,6 @@ header{display:flex;flex-direction:column;gap:8px}
 .eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums}
 h1{font-size:30px;line-height:1.15;margin:0;font-weight:650;text-wrap:balance}
 h2{font-size:18px;margin:0;font-weight:620;text-wrap:balance}
-h3{font-size:14px;margin:0;font-weight:620}
 p{margin:0;max-width:68ch;color:var(--ink-2)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .tile{display:flex;flex-direction:column;gap:2px;padding:14px 16px;background:var(--surface);border:1px solid var(--ring);border-radius:10px}
@@ -101,11 +100,11 @@ __THEME__
   <div class="body">
   <ul class="legend" id="lg-add"></ul>
   <div class="chart" id="c-add"></div>
-  <div id="excluded" hidden>
-    <h3 id="excludedHead"></h3>
+  <details id="excluded" hidden>
+    <summary id="excludedHead"></summary>
     <p class="note">They still count in the PR chart.</p>
     <div class="tablewrap"><table class="list"><thead><tr><th>Pull request</th><th>Lines added</th><th>Why it’s left out</th></tr></thead><tbody id="excludedRows"></tbody></table></div>
-  </div>
+  </details>
   <p class="note" id="addNote"></p>
   <details><summary>Show as table</summary><div class="tablewrap" id="t-add"></div></details>
   </div>

@@ -19,7 +19,7 @@ node tools/throughput/throughput.ts --out throughput.html
 
 It needs `gh` signed in and `git`. It prints the totals, the PRs it found no lines for, and the exclusions as JSON. The first run over six months of a busy repo takes several minutes; later runs fetch only what's new.
 
-`exclude.txt` lists the PRs every run leaves out of the lines chart and the size histogram (they still count as PRs), such as migrated code or generated data: one `owner/repo#N` per line, with the reason after ` # `. The page lists each one in a table under the lines chart, with its title, lines added and reason. An entry that matches no merged PR in the window, such as one older than `--since`, is printed as a warning and otherwise ignored.
+`exclude.txt` lists the PRs every run leaves out of the lines chart and the size histogram (they still count as PRs), such as migrated code or generated data: one `owner/repo#N` per line, with the reason after ` # `. The page lists each one in a collapsed table under the lines chart, with its title, lines added and reason. An entry that matches no merged PR in the window, such as one older than `--since`, is printed as a warning and otherwise ignored.
 
 Check the lines chart before sharing it: one huge bar usually means a bulk PR (vendored or migrated code, a lockfile, generated JSON). Find it in the table view, try it with `--exclude`, then add it to `exclude.txt` to keep it out.
 
