@@ -20,7 +20,7 @@ node tools/throughput/throughput.ts --out throughput.html
 
 It needs `gh` signed in and `git`. It prints the totals, the PRs it found no lines for, and the exclusions as JSON. The first run over six months of a busy repo takes several minutes; later runs fetch only what's new.
 
-`exclude.txt` lists the PRs every run leaves out of the lines chart and the size histogram (they still count as PRs), such as migrated code or generated data: one `owner/repo#N` per line, with the reason after ` # `. The page lists each one in a table under the lines chart, with its title, lines added and reason. An entry that matches no merged PR in the window, such as one older than `--since`, is printed as a warning and otherwise ignored.
+`exclude.txt` lists the PRs every run leaves out of the lines chart and the size histogram (they still count as PRs), such as migrated code or generated data: one `owner/repo#N` per line, with the reason after ` # `. The page lists each one in a collapsed table under the lines chart, with its title, lines added and reason. An entry that matches no merged PR in the window, such as one older than `--since`, is printed as a warning and otherwise ignored.
 
 Check the lines chart before sharing it: one huge bar usually means a bulk PR (vendored or migrated code, a lockfile, generated JSON). Find it in the table view, try it with `--exclude`, then add it to `exclude.txt` to keep it out.
 
@@ -36,7 +36,7 @@ With `--costs`, the page also has a chart of the estimated cost of cloud session
 
 ## On the workshop board
 
-[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the board's status strip. Linked that way (`--back`), it wears the board's look: [`board.css`](../../skills/dispatcher/board/board.css) and `workshop.css` inlined, and each repo in the colour its chips have on the board ([`repo-colors.js`](../../skills/dispatcher/board/components/repo-colors.js)). Without `--back` it is a neutral page that follows light or dark mode. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache, unless the session costs changed.
+[`board.yml`](../../.github/workflows/board.yml) publishes the report for the repository owner's PRs in public repos at <https://realjohndoe.github.io/joes-workshop/throughput.html>, linked from the Board · Throughput switcher on both pages. Linked that way (`--back`), it wears the board's look: [`board.css`](../../skills/dispatcher/board/board.css) and `workshop.css` inlined, and each repo in the colour its chips have on the board ([`repo-colors.js`](../../skills/dispatcher/board/components/repo-colors.js)). Without `--back` it is a neutral page that follows light or dark mode. The first run of each day (UTC) builds it, and so does the first after a change to this folder; later runs take it from the Actions cache, unless the session costs changed.
 
 ## Developing
 
