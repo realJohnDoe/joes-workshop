@@ -108,9 +108,9 @@ describe("render", () => {
     const strip = html.match(/<div class="status">[\s\S]*?<\/div>/)?.[0] ?? "";
     assert.match(strip, /last update <b>2026-11-17 00:00 UTC<\/b>/);
     assert.match(strip, /<a href="https:\/\/github\.com\/realJohnDoe\/joes-workshop\/actions\/workflows\/board\.yml"[^>]*>Refresh<\/a>/);
-    assert.match(strip, /<a href="throughput\.html">Throughput<\/a>/);
+    assert.doesNotMatch(strip, /throughput/i); // the switcher in index.html links the report
     assert.doesNotMatch(strip, /last run|closed/i);
-    const counts = [...strip.matchAll(/<span class="m-(\w+)">[^<]* <b>(\d+)<\/b>/g)].map((m) => [m[1], Number(m[2])]);
+    const counts = [...strip.matchAll(/<span class="m-(\w+)"><a href="#stage-\1">[^<]* <b>(\d+)<\/b><\/a>/g)].map((m) => [m[1], Number(m[2])]);
     assert.deepEqual(counts, [
       ["stuck", stages.stuck.length],
       ["waiting", stages.waiting.length],

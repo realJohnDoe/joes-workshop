@@ -25,6 +25,8 @@
 <header class="banner"><div class="art" id="art"><img src="banner.jpg" alt=""></div></header>
 <div class="banner-title"><h1>Joe's Workshop</h1></div>
 <p class="banner-sub">Every open issue and PR of the workshop, by stage. ✳ opens a Claude session.</p>
+<!-- The board workflow builds throughput.html next to the board (tools/throughput). -->
+<nav class="pages" aria-label="Pages"><a href="./" aria-current="page">Board</a><a href="throughput.html">Throughput</a></nav>
 <main id="board"></main>
 <footer class="home"><a href="https://realjohndoe.github.io/">by Johannes Döllinger</a> · <a href="https://github.com/realJohnDoe/joes-workshop">Source</a></footer>
 <script type="module">
@@ -69,14 +71,16 @@ try {
   room();
   document.fonts.ready.then(room); // the fonts change the board's height
   addEventListener("resize", room);
-  // A station scrolls its module to the top and flashes it. Scroll with window.scrollTo,
+  // A station, or a count in the status strip, scrolls its module to the top and flashes it. Scroll with window.scrollTo,
   // never scrollIntoView, and the page sets no smooth scroll-behavior in CSS: in the Claude
   // app's Android WebView (framed in the artifact viewer) either one makes a smooth scroll
   // that sometimes never starts. Issue #162 has the bisect.
-  art.addEventListener("click", (e) => {
-    const target = document.getElementById(e.target.closest("a.station")?.getAttribute("href").slice(1) ?? "");
+  document.addEventListener("click", (e) => {
+    const target = document.getElementById(e.target.closest('a.station, .status a[href^="#stage-"]')?.getAttribute("href").slice(1) ?? "");
     if (!target) return;
     e.preventDefault();
+    target.setAttribute("tabindex", "-1"); // keyboard focus follows the jump
+    target.focus({ preventScroll: true });
     scrollTo({ top: topOf(target), behavior: motion ? "smooth" : "auto" });
     target.classList.add("flash");
     setTimeout(() => target.classList.remove("flash"), 1400);

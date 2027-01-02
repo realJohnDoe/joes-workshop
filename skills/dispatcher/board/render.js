@@ -54,10 +54,8 @@ export const render = (board, now = new Date()) => {
   const status = [
     `<span>last update <b>${esc(when(board.generated))}</b></span>`,
     `<span>${link(REFRESH_URL, "Refresh")}</span>`,
-    // The board workflow builds this page next to the board (tools/throughput).
-    `<span><a href="throughput.html">Throughput</a></span>`,
     `<span>repos <b>${board.repos.length}</b></span>`,
-    ...counts.filter(([, , n]) => n).map(([id, name, n]) => `<span class="m-${id}">${name} <b>${n}</b></span>`),
+    ...counts.filter(([, , n]) => n).map(([id, name, n]) => `<span class="m-${id}"><a href="#stage-${id}">${name} <b>${n}</b></a></span>`),
   ].join("");
 
   // Closed lists every completed issue, newest first: the first CLOSED_PAGE show, and
