@@ -68,8 +68,8 @@ table.list{width:100%;white-space:normal}
   .list td{border:0;padding:0}
   .list td:first-child,.list td:last-child{min-width:0}
   .list th:nth-child(2),.list td:nth-child(2){text-align:left}
-  .list td:nth-child(2)::before{content:"+"}
-  .list td:nth-child(2)::after{content:" lines"}
+  #excludedRows td:nth-child(2)::before{content:"+"}
+  #excludedRows td:nth-child(2)::after{content:" lines"}
 }
 .callout{border-left:3px solid var(--s2);padding:4px 0 4px 12px;font-size:13px;color:var(--ink-2)}
 .body{display:flex;flex-direction:column;gap:12px;min-width:0}
