@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Keeps the session cost records on the home repo's `session-costs` branch. The records
 // come from the session tools, which only Claude can call. See ../SKILL.md.
-// Usage: node collect.ts new --home owner/repo   < ["session_…", …]   prints the IDs with no record
+// Usage: node collect.ts oldest --home owner/repo                     prints the day of the oldest record
+//        node collect.ts new --home owner/repo   < ["session_…", …]   prints the IDs with no record
 //        node collect.ts add --home owner/repo   < [Session, …]       records them and pushes
 import { readFileSync } from "node:fs";
 import { arg, main, run } from "../../_shared/cli.ts";
@@ -12,7 +13,7 @@ import { BRANCH, FILE, keyOf, type Record_, type Session, toRecord } from "./cos
 main(() => {
   const cmd = process.argv[2];
   const home = arg("--home");
-  if ((cmd !== "new" && cmd !== "add") || !home) throw new Error("usage: collect.ts new|add --home owner/repo < JSON");
+  if ((cmd !== "oldest" && cmd !== "new" && cmd !== "add") || !home) throw new Error("usage: collect.ts oldest|new|add --home owner/repo");
   const clone = attachedRepos().repos.find((r) => r.repo.toLowerCase() === home.toLowerCase());
   if (!clone) throw new Error(`${home} is not checked out: attach it to the session.`);
   const git = (args: string[], input?: string) => run("git", ["-C", clone.path, ...args], input).trim();
@@ -23,6 +24,13 @@ main(() => {
   const parent = exists ? git(["rev-parse", "FETCH_HEAD"]) : undefined;
   const records: Record_[] = parent ? JSON.parse(git(["show", `${parent}:${FILE}`])) : [];
   const known = new Set(records.map((r) => r.key));
+
+  if (cmd === "oldest") {
+    const days = records.flatMap((r) => r.date ?? []).sort();
+    if (!days.length) throw new Error("nothing is recorded yet: pass the window's dates");
+    console.log(days[0]);
+    return;
+  }
   const input = JSON.parse(readFileSync(0, "utf8"));
 
   if (cmd === "new") {
