@@ -78,9 +78,11 @@ jobs:
     if: needs.decide.outputs.mode == 'production'
     runs-on: ubuntu-latest
     # The deploy action rebases and retries a rejected push, so queue, never cancel.
+    # Without `queue: max` a newer run replaces the waiting one, which shows as cancelled.
     concurrency:
       group: pages-${{ inputs.branch }}
       cancel-in-progress: false
+      queue: max
     steps:
       # The deploy action pushes from a checkout.
       - uses: actions/checkout@v7
@@ -110,9 +112,11 @@ jobs:
     needs: decide
     if: needs.decide.outputs.mode == 'preview'
     runs-on: ubuntu-latest
+    # Queued like production: opening a PR and labelling it starts two runs.
     concurrency:
       group: preview-${{ needs.decide.outputs.pr }}
-      cancel-in-progress: true
+      cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v7
       - name: Create the branch if missing
@@ -142,9 +146,11 @@ jobs:
     needs: decide
     if: needs.decide.outputs.mode == 'remove'
     runs-on: ubuntu-latest
+    # Queued like production: opening a PR and labelling it starts two runs.
     concurrency:
       group: preview-${{ needs.decide.outputs.pr }}
-      cancel-in-progress: true
+      cancel-in-progress: false
+      queue: max
     steps:
       # Unconditionally: the action cleans up from a checkout.
       - uses: actions/checkout@v7
