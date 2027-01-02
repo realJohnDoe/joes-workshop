@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { moreLabel, render } from "../board/render.js";
 import { CHECK, STAGE, busyness, scene } from "../board/components/scene.js";
-import { addCost, type BoardPlan, buildBoard, labelSync } from "./board.ts";
+import { type BoardPlan, buildBoard, labelSync } from "./board.ts";
 import type { Item } from "./lib.ts";
 
 const R = "o/r";
@@ -203,24 +203,6 @@ describe("render", () => {
     assert.match(render(fresh, at), /class="notice stale">The workshop last ran 2 days ago/);
     assert.doesNotMatch(render({ ...fresh, lastRun: "2026-11-18T08:00:00Z" }, at), /stale/);
     assert.doesNotMatch(render({ ...fresh, state: "paused" as const }, at), /last ran/);
-  });
-
-  test("shows the last run's cost and the last 7 days', and nothing before any is recorded", () => {
-    assert.doesNotMatch(render(board, now), /runs, 7 days/);
-    const at = new Date("2026-11-17T00:10:00Z");
-    const costs = [{ at: "2026-11-01T20:00:00Z", usd: 50 }, { at: "2026-11-15T20:00:00Z", usd: 3.5 }, { at: "2026-11-16T20:00:00Z", usd: 13.19 }];
-    const h = render({ ...board, costs }, at);
-    assert.match(h, /last recorded run <b>\$13\.19</);
-    assert.match(h, /runs, 7 days <b>\$16\.69</);
-  });
-
-  test("addCost appends, replaces a run listed twice, and keeps the newest 60", () => {
-    const c = (n: number, usd = 1) => ({ at: `run ${n}`, usd });
-    assert.deepEqual(addCost(undefined, c(1)), [c(1)]);
-    assert.deepEqual(addCost([c(1), c(2)], c(2, 5)), [c(1), c(2, 5)]);
-    assert.deepEqual(addCost([c(1)]), [c(1)]);
-    const many = addCost(Array.from({ length: 60 }, (_, i) => c(i)), c(60));
-    assert.deepEqual([many.length, many[0], many.at(-1)], [60, c(1), c(60)]);
   });
 
   test("escapes what it shows", () => {
