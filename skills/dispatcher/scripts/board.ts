@@ -19,14 +19,11 @@ export type Card = {
   unready?: boolean; // an open issue without `ready-for-agent`: the page links it to a new Claude Code session
   reason: string; // the dispatcher's one-line why
 };
-// What a dispatcher run cost, subagents included: an estimate in USD at list price.
-export type RunCost = { at: string; usd: number };
 export type Board = {
   generated: string; // ISO time it was built: a dispatcher run or the board workflow
   // ISO time of the last dispatcher run: its `finish` passes it to the board workflow,
   // and every other build carries it over from the live board.json.
   lastRun?: string;
-  costs?: RunCost[]; // the last runs', oldest first, carried over the same way
   repos: string[]; // owner/name of every repo covered: the last run's, carried over the same way
   state: "normal" | "paused";
   paused?: { since: string; snapshot: string }; // set only when paused: date, snapshot comment URL
@@ -45,7 +42,7 @@ export type BoardPlan = Record<
   "review" | "unstick" | "decide" | "afterMerge" | "triage" | "asks" | "inProgress" | "queue" | "behind" | "automerge",
   Item[]
 >;
-export type BoardRun = Pick<Board, "generated" | "repos" | "lastRun" | "costs"> & { closed: Card[] };
+export type BoardRun = Pick<Board, "generated" | "repos" | "lastRun"> & { closed: Card[] };
 
 const card = (x: Item, reason: string, extra: Partial<Card> = {}): Card => ({
   repo: x.repo,
@@ -64,11 +61,6 @@ const card = (x: Item, reason: string, extra: Partial<Card> = {}): Card => ({
   ...extra,
 });
 
-const COSTS_KEPT = 60; // a month of two runs a day
-/** The live board's costs plus this run's; a run already listed is replaced, not doubled. */
-export const addCost = (costs: RunCost[] = [], cost?: RunCost): RunCost[] =>
-  (cost ? [...costs.filter((c) => c.at !== cost.at), cost] : costs).slice(-COSTS_KEPT);
-
 // Red first, then pending, then the rest (automerge).
 const prRank = (c: Card) => (c.check === "red" ? 0 : c.check === "pending" ? 1 : 2);
 
@@ -79,7 +71,6 @@ export const buildBoard = (plan: BoardPlan, run: BoardRun): Board => {
     generated: run.generated,
     repos: run.repos,
     ...(run.lastRun && { lastRun: run.lastRun }),
-    ...(run.costs?.length && { costs: run.costs }),
     state: "normal",
     stages: {
       stuck: plan.unstick.map(why("stuck")),

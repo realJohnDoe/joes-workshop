@@ -43,9 +43,6 @@ on:
       repos:
         description: The repos that run covered, space-separated owner/name. Empty keeps the live board's.
         required: false
-      cost:
-        description: What that run cost in USD, an estimate. Empty adds none.
-        required: false
 
 permissions:
   contents: read
@@ -108,13 +105,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LAST_RUN: ${{ inputs.last_run }}
           REPOS: ${{ inputs.repos }}
-          COST: ${{ inputs.cost }}
           REBUILT: ${{ steps.throughput.outcome == 'success' }}
         run: |
           args=()
           if [ -n "$LAST_RUN" ]; then args+=(--last-run "$LAST_RUN"); fi
           if [ -n "$REPOS" ]; then args+=(--repos-covered "$REPOS"); fi
-          if [ -n "$COST" ]; then args+=(--cost "$COST"); fi
           node skills/dispatcher/scripts/dispatch.ts board --home "$GITHUB_REPOSITORY" "${args[@]}" > plan.json
           mkdir _site
           cp -r skills/dispatcher/board/. _site/
